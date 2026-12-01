@@ -51,43 +51,8 @@ internal static class GoogleAiBrowserHandoff
                 if (page.IsClosed) throw;
             }
 
-            var payload = new FilePayload { Name = "screenshot.png", MimeType = "image/png", Buffer = png };
-            var end = DateTime.UtcNow.AddSeconds(35);
-            bool menuOpened = false;
-            while (!page.IsClosed && DateTime.UtcNow < end)
-            {
-                if (!IsGoogleAiPage(page.Url))
-                {
-                    // Sign-in, consent and unsupported-region pages are left to the user.
-                    // Never attach an image to a different origin.
-                    await Task.Delay(500);
-                    continue;
-                }
-
-                var input = await FindImageInputAsync(page);
-                if (input is not null)
-                {
-                    await input.SetInputFilesAsync(payload, new() { Timeout = 5000 });
-                    return;
-                }
-
-                var upload = await FindVisibleControlAsync(page, UploadNames);
-                if (upload is not null)
-                {
-                    if (await TryFileChooserAsync(page, upload, payload)) return;
-                }
-                else if (!menuOpened)
-                {
-                    var menu = await FindVisibleControlAsync(page, MenuNames);
-                    if (menu is not null)
-                    {
-                        if (await TryFileChooserAsync(page, menu, payload)) return;
-                        menuOpened = true;
-                    }
-                }
-                await Task.Delay(350);
-            }
-            throw new InvalidOperationException("Google AI Mode did not expose an image upload control. Sign in if required, check availability, or attach the image manually.");
+            if (!await TryAttachToComposerAsync(page, png, TimeSpan.FromSeconds(35)))
+                throw new InvalidOperationException("Google AI Mode did not expose an image upload control. Sign in if required, check availability, or attach the image manually.");
         }
         catch (Exception ex)
         {
@@ -95,6 +60,49 @@ internal static class GoogleAiBrowserHandoff
             await OfferManualSaveAsync(png, ex.Message);
         }
         finally { Gate.Release(); }
+    }
+
+    internal static async Task<bool> TryAttachToComposerAsync(IPage page, byte[] png, TimeSpan timeout)
+    {
+        var payload = new FilePayload { Name = "screenshot.png", MimeType = "image/png", Buffer = png };
+        var end = DateTime.UtcNow + timeout;
+        page.SetDefaultTimeout(5000);
+        bool menuOpened = false;
+        while (!page.IsClosed && DateTime.UtcNow < end)
+        {
+            if (!IsGoogleAiPage(page.Url))
+            {
+                // Sign-in, consent and unsupported-region pages are left to the user.
+                // Never attach an image to a different origin.
+                await Task.Delay(500);
+                continue;
+            }
+
+            var input = await FindImageInputAsync(page);
+            if (input is not null)
+            {
+                if (!IsGoogleAiPage(page.Url)) return false;
+                await input.SetInputFilesAsync(payload, new() { Timeout = 5000 });
+                return true;
+            }
+
+            var upload = await FindVisibleControlAsync(page, UploadNames);
+            if (upload is not null)
+            {
+                if (await TryFileChooserAsync(page, upload, payload)) return true;
+            }
+            else if (!menuOpened)
+            {
+                var menu = await FindVisibleControlAsync(page, MenuNames);
+                if (menu is not null)
+                {
+                    if (await TryFileChooserAsync(page, menu, payload)) return true;
+                    menuOpened = true;
+                }
+            }
+            await Task.Delay(350);
+        }
+        return false;
     }
 
     private static async Task<IBrowserContext> GetContextAsync()
