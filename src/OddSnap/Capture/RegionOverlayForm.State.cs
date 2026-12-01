@@ -161,6 +161,7 @@ public sealed partial class RegionOverlayForm
 
     private bool IsPointInOverlayUi(Point p)
     {
+        if (!_heldRegion.IsEmpty && HeldRegionButtons().Any(button => button.Bounds.Contains(p))) return true;
         if (IsPointInToolbarChrome(p)) return true;
         if (_emojiPickerOpen && _emojiPickerRect.Contains(p)) return true;
         if (_fontPickerOpen && _fontPickerRect.Contains(p)) return true;

@@ -14,6 +14,8 @@ public sealed partial class RegionOverlayForm
             Cancel();
             return true;
         }
+        if (!_isTyping && !_heldRegion.IsEmpty && TryHeldRegionKey(keyData))
+            return true;
         if (_flyoutOpen && TryHandleAnnotationToolHotkey(keyData & Keys.KeyCode))
         {
             CloseMoreToolsDropdown();

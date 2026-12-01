@@ -150,6 +150,7 @@ public sealed partial class RegionOverlayForm
 
         DrawCrosshairGuides(g);
         DrawCaptureMagnifier(g);
+        PaintHeldRegion(g);
 
         if (!_hasSelection)
             _lastSelectionRect = Rectangle.Empty;

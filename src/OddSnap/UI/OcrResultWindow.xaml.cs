@@ -697,6 +697,8 @@ public partial class OcrResultWindow : Window
         return model == TranslationModel.OpenSourceLocal ? "Still working locally..." : "Finishing translation...";
     }
 
+    public void StartAutomaticTranslation() => TranslateBtn_Click(TranslateBtn, new RoutedEventArgs());
+
     private async void TranslateBtn_Click(object sender, RoutedEventArgs e)
     {
         if (_translateCts is not null)

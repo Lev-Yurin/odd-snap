@@ -518,6 +518,15 @@ public partial class App
                 HandleCaptureResult(fbmp, useAiRedirect);
             };
 
+            overlay.HeldRegionTextRequested += (sel, translate) =>
+            {
+                overlay.Hide();
+                using var annotated = overlay.RenderAnnotatedBitmap();
+                var cropped = ScreenCapture.CropRegion(annotated, sel);
+                overlay.Close();
+                HandleOcrResult(cropped, forceCopy: !translate, autoTranslate: translate);
+            };
+
             overlay.OcrRegionSelected += sel =>
             {
                 overlay.Hide();
