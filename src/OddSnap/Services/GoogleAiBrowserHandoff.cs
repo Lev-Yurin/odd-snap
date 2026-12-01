@@ -201,7 +201,7 @@ internal static class GoogleAiBrowserHandoff
             await chooser.SetFilesAsync(payload, new() { Timeout = 5000 });
             return true;
         }
-        catch (PlaywrightException)
+        catch (Exception ex) when (ex is PlaywrightException or TimeoutException)
         {
             // The first button may merely open the attachment menu. Retry on its newly created controls.
             return false;
