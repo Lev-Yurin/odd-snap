@@ -16,6 +16,7 @@ public sealed partial class RegionOverlayForm
     private Point _heldPointerStart;
     private int _heldDragEdges;
     private bool _heldDragging;
+    private string? _heldHoveredId;
     public event Action<Rectangle, bool>? HeldRegionTextRequested;
 
     private static readonly (string Id, string Label, CaptureMode? Mode)[] HeldTools =
@@ -35,8 +36,8 @@ public sealed partial class RegionOverlayForm
 
     private static readonly (string Id, string Label)[] HeldActions =
     {
-        ("ocr", "OCR"), ("translate", "Перевод"), ("lens", "Google Lens"),
-        ("googleai", "Google AI"), ("copy", "Копировать"), ("save", "Сохранить"), ("close", "×")
+        ("ocr", "OCR"), ("translate", "Translate"), ("lens", "Google Lens"),
+        ("googleai", "Google AI"), ("copy", "Copy"), ("save", "Save"), ("close", "×")
     };
 
     private void HoldRegion(Rectangle region)
@@ -68,30 +69,17 @@ public sealed partial class RegionOverlayForm
         if (_heldRegion.IsEmpty) return buttons;
         var area = HeldMonitorBounds();
         if (area.Width < 1 || area.Height < 1) return buttons;
-        int pad = 5, gap = 5;
-        int size = Math.Max(24, Math.Min(UiChrome.ScaleInt(72), (area.Height - 2 * pad) / HeldTools.Length));
-        int sideHeight = size * HeldTools.Length;
-        int x = _heldRegion.Right + gap;
-        if (x + size + 2 * pad > area.Right) x = _heldRegion.Left - size - gap - 2 * pad;
-        x = Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - size - 2 * pad));
-        int y = Math.Clamp(_heldRegion.Top, area.Top + pad, Math.Max(area.Top + pad, area.Bottom - sideHeight - pad));
-        foreach (var t in HeldTools)
+        var layout = HeldRegionLayout.Calculate(area, _heldRegion, HeldTools.Length, HeldActions.Length,
+            UiChrome.ScaleInt(72), UiChrome.ScaleInt(120), UiChrome.ScaleInt(56));
+        for (int i = 0; i < HeldTools.Length; i++)
         {
-            buttons.Add((t.Id, t.Label, t.Mode, new Rectangle(x + pad, y, size, size)));
-            y += size;
+            var t = HeldTools[i];
+            buttons.Add((t.Id, t.Label, t.Mode, layout.Tools[i]));
         }
-
-        int actionWidth = Math.Min(UiChrome.ScaleInt(120), Math.Max(36, (area.Width - 2 * pad) / HeldActions.Length));
-        int rowWidth = actionWidth * HeldActions.Length;
-        int rowHeight = Math.Min(size, UiChrome.ScaleInt(56));
-        int ax = Math.Clamp(_heldRegion.Right - rowWidth, area.Left + pad, Math.Max(area.Left + pad, area.Right - rowWidth - pad));
-        int ay = _heldRegion.Bottom + gap + pad;
-        if (ay + rowHeight + pad > area.Bottom) ay = _heldRegion.Top - gap - rowHeight - pad;
-        ay = Math.Clamp(ay, area.Top + pad, Math.Max(area.Top + pad, area.Bottom - rowHeight - pad));
-        foreach (var a in HeldActions)
+        for (int i = 0; i < HeldActions.Length; i++)
         {
-            buttons.Add((a.Id, a.Label, null, new Rectangle(ax, ay, actionWidth, rowHeight)));
-            ax += actionWidth;
+            var a = HeldActions[i];
+            buttons.Add((a.Id, a.Label, null, layout.Actions[i]));
         }
         return buttons;
     }
@@ -124,7 +112,7 @@ public sealed partial class RegionOverlayForm
             foreach (var item in items)
             {
                 bool active = item.Mode.HasValue && item.Mode.Value == _mode;
-                WindowsDockRenderer.PaintButton(g, item.Bounds, active, false);
+                WindowsDockRenderer.PaintButton(g, item.Bounds, active, item.Id == _heldHoveredId);
                 if (item.Id == "color")
                 {
                     using var brush = new SolidBrush(_toolColor);
@@ -135,7 +123,7 @@ public sealed partial class RegionOverlayForm
                     DrawIcon(g, GetToolbarIconId(item.Id), item.Bounds, UiChrome.SurfaceTextPrimary, active);
                 else
                 {
-                    string label = item.Id == "undo" ? "↶" : item.Label;
+                    string label = item.Id == "undo" ? "↶" : LocalizationService.Translate(item.Label);
                     using var font = UiChrome.ChromeFont(item.Id is "undo" or "close" ? 20f : 10f);
                     TextRenderer.DrawText(g, label, font, item.Bounds, UiChrome.SurfaceTextPrimary,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
@@ -195,8 +183,29 @@ public sealed partial class RegionOverlayForm
         {
             if (e.Button != MouseButtons.None || _isTyping) return false;
             var edges = HeldRegionEdges(e.Location);
-            if (HeldRegionButtons().Any(b => b.Bounds.Contains(e.Location))) Cursor = Cursors.Hand;
-            else if (edges is 5 or 10) Cursor = Cursors.SizeNWSE;
+            var hovered = HeldRegionButtons().AsEnumerable().Reverse().FirstOrDefault(b => b.Bounds.Contains(e.Location));
+            if (_heldHoveredId != hovered.Id)
+            {
+                _heldHoveredId = hovered.Id;
+                HideToolbarTooltip();
+                Invalidate();
+                if (hovered.Id is not null)
+                {
+                    _toolbarToolTip ??= new WindowsToolTip();
+                    var anchor = hovered.Bounds;
+                    anchor.Offset(_virtualBounds.Location);
+                    var label = hovered.Id is "lens" or "googleai"
+                        ? hovered.Label + " — copy image and open browser"
+                        : LocalizationService.Translate(hovered.Label);
+                    _toolbarToolTip.ShowNear(this, label, anchor, false);
+                }
+            }
+            if (hovered.Id is not null)
+            {
+                Cursor = Cursors.Hand;
+                return true;
+            }
+            if (edges is 5 or 10) Cursor = Cursors.SizeNWSE;
             else if (edges is 6 or 9) Cursor = Cursors.SizeNESW;
             else if ((edges & 3) != 0) Cursor = Cursors.SizeWE;
             else if ((edges & 12) != 0) Cursor = Cursors.SizeNS;
@@ -245,8 +254,28 @@ public sealed partial class RegionOverlayForm
         return false;
     }
 
+    private DialogResult ShowHeldDialog(CommonDialog dialog)
+    {
+        var previous = _allowDeactivation;
+        _allowDeactivation = true;
+        _escapeHook?.Dispose();
+        _escapeHook = null;
+        try { return dialog.ShowDialog(this); }
+        finally
+        {
+            _allowDeactivation = previous;
+            if (!IsDisposed && !Disposing)
+            {
+                _escapeHook = CaptureEscapeKeyHook.Install(this, Cancel);
+                Activate();
+                Focus();
+            }
+        }
+    }
+
     private void RunHeldAction(string id)
     {
+        HideToolbarTooltip();
         if (_isTyping) CommitText();
         if (id == "close") { Cancel(); return; }
         if (id == "ocr" || id == "translate")
@@ -263,7 +292,7 @@ public sealed partial class RegionOverlayForm
         if (id == "color")
         {
             using var dialog = new ColorDialog { Color = _toolColor, FullOpen = true };
-            if (dialog.ShowDialog(this) == DialogResult.OK) SetToolColor(dialog.Color);
+            if (ShowHeldDialog(dialog) == DialogResult.OK) SetToolColor(dialog.Color);
             Invalidate();
             return;
         }
@@ -275,7 +304,7 @@ public sealed partial class RegionOverlayForm
             if (id == "save")
             {
                 using var dialog = new SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = "Screenshot.png", AddExtension = true, DefaultExt = "png" };
-                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                if (ShowHeldDialog(dialog) != DialogResult.OK) return;
                 crop.Save(dialog.FileName, ImageFormat.Png);
             }
             else
@@ -292,7 +321,10 @@ public sealed partial class RegionOverlayForm
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "OddSnap", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            var previous = _allowDeactivation;
+            _allowDeactivation = true;
+            try { System.Windows.Forms.MessageBox.Show(this, ex.Message, "OddSnap", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            finally { _allowDeactivation = previous; }
         }
     }
 }
