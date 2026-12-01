@@ -1,0 +1,28 @@
+name: Lightshot fork preview
+
+on:
+  push:
+    branches: [lightshot-workflow]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Windows x64 preview
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Run application tests
+        run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Release --logger "console;verbosity=normal"
+      - name: Publish portable preview
+        run: dotnet publish src/OddSnap/OddSnap.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OddSnap-Lightshot-preview-win-x64
+          path: preview/
+          if-no-files-found: error
