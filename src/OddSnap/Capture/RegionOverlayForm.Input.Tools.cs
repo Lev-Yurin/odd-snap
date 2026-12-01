@@ -724,7 +724,7 @@ public sealed partial class RegionOverlayForm
                     else if (isScan) ScanRegionSelected?.Invoke(clickRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(clickRect);
                     else if (isUpscale) UpscaleRegionSelected?.Invoke(clickRect);
-                    else if (_mode == CaptureMode.Rectangle) HoldRegion(clickRect);
+                    else if (_mode == CaptureMode.Rectangle && UseHeldRegionWorkflow) HoldRegion(clickRect);
                     else RegionSelected?.Invoke(clickRect);
                 }
                 else if (_selectionRect.Width > 2 && _selectionRect.Height > 2)
@@ -735,7 +735,7 @@ public sealed partial class RegionOverlayForm
                     else if (isScan) ScanRegionSelected?.Invoke(_selectionRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(_selectionRect);
                     else if (isUpscale) UpscaleRegionSelected?.Invoke(_selectionRect);
-                    else if (_mode == CaptureMode.Rectangle) HoldRegion(_selectionRect);
+                    else if (_mode == CaptureMode.Rectangle && UseHeldRegionWorkflow) HoldRegion(_selectionRect);
                     else RegionSelected?.Invoke(_selectionRect);
                 }
                 else { _hasSelection = false; Invalidate(); }

@@ -10,3 +10,5 @@
 - The experimental toolbar layout has geometry tests for fullscreen and secondary-monitor capture. These have not yet been executed.
 
 - Fork update URLs point to the fork, not upstream. Preview version 0.8.51. Quit original OddSnap before running this portable build; they still share the single-instance lock and hotkeys.
+
+- Fresh settings default to Russian UI and Russian translation target (existing user settings are respected). Last-region tracking now works for held-region actions. Existing dedicated AI redirect retains its immediate-capture behavior. The regular region hotkey remains configurable; defaults to Alt+backtick to avoid automatically taking Print Screen from other apps.

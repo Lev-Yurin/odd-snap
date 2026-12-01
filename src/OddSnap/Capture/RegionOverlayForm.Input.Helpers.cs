@@ -256,6 +256,20 @@ public sealed partial class RegionOverlayForm
 
     private void SwitchModeFromHotkey(CaptureMode mode)
     {
+        if (!_heldRegion.IsEmpty && mode == CaptureMode.Ocr)
+        {
+            RunHeldAction("ocr");
+            return;
+        }
+        // Dedicated capture modes must not leave the held editor in an incompatible state.
+        if (!_heldRegion.IsEmpty && ToolDef.IsCaptureTool(mode) && mode != CaptureMode.Rectangle)
+        {
+            _heldRegion = Rectangle.Empty;
+            SetMode(mode);
+            EnsureToolbarReady();
+            Invalidate();
+            return;
+        }
         SetMode(mode);
         Focus();
         Invalidate();

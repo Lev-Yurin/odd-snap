@@ -20,6 +20,10 @@ public sealed partial class RegionOverlayForm
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int ContextToolbarScalePercent { get; set; } = 200;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public bool UseHeldRegionWorkflow { get; set; } = true;
+    public event Action<Rectangle>? HeldRegionCompleted;
     public event Action<Rectangle, bool>? HeldRegionTextRequested;
 
     private static readonly (string Id, string Label, CaptureMode? Mode)[] HeldTools =
@@ -134,6 +138,7 @@ public sealed partial class RegionOverlayForm
                 }
             }
         }
+        if (_isTyping && _fontPickerOpen) PaintFontPicker(g);
     }
 
     private int HeldRegionEdges(Point p)
@@ -152,6 +157,7 @@ public sealed partial class RegionOverlayForm
     private bool HandleHeldRegionDown(MouseEventArgs e)
     {
         if (_heldRegion.IsEmpty) return false;
+        if (_isTyping && (_textToolbarRect.Contains(e.Location) || (_fontPickerOpen && _fontPickerRect.Contains(e.Location)))) return false;
         foreach (var button in HeldRegionButtons().AsEnumerable().Reverse())
         {
             if (!button.Bounds.Contains(e.Location)) continue;
@@ -284,6 +290,7 @@ public sealed partial class RegionOverlayForm
         if (id == "close") { Cancel(); return; }
         if (id == "ocr" || id == "translate")
         {
+            HeldRegionCompleted?.Invoke(_heldRegion);
             HeldRegionTextRequested?.Invoke(_heldRegion, id == "translate");
             return;
         }
@@ -328,10 +335,11 @@ public sealed partial class RegionOverlayForm
                     }
                     else
                     {
-                        Process.Start(new ProcessStartInfo("https://www.google.com/search?udm=50") { UseShellExecute = true });
+                        Process.Start(new ProcessStartInfo("https://www.google.com/ai") { UseShellExecute = true });
                     }
                 }
             }
+            HeldRegionCompleted?.Invoke(_heldRegion);
             Close();
         }
         catch (Exception ex)

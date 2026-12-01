@@ -68,7 +68,7 @@ public sealed partial class RegionOverlayForm
         if (IsDisposed || Disposing || !Visible)
             return;
 
-        if (_mode == CaptureMode.Rectangle || !_heldRegion.IsEmpty || (_isSelecting && ToolDef.IsCaptureTool(_mode)))
+        if ((UseHeldRegionWorkflow && _mode == CaptureMode.Rectangle) || !_heldRegion.IsEmpty || (_isSelecting && ToolDef.IsCaptureTool(_mode)))
             return;
 
         if (_toolbarForm == null || _toolbarForm.IsDisposed)
