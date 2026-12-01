@@ -10,6 +10,9 @@ namespace OddSnap.Capture;
 public sealed partial class RegionOverlayForm
 {
     private FrozenCaptureSurface? _frozenSurface;
+    private GpuFrozenSelectionRenderer? _gpuFrozenRenderer;
+    private bool _gpuFrozenAttempted;
+    private bool _fastUsedGpu;
     private bool _frozenSurfaceAttempted;
     private bool _fastRectanglePaintStyle;
     private int _fastDragFrames;
@@ -27,6 +30,12 @@ public sealed partial class RegionOverlayForm
         // The native WM_PAINT update region keeps disjoint edge strips disjoint.
         // A whole-window WinForms backbuffer is unnecessary for this static stage.
         SetStyle(ControlStyles.OptimizedDoubleBuffer, !fast);
+        if (!fast)
+        {
+            _gpuFrozenRenderer?.Dispose();
+            _gpuFrozenRenderer = null;
+            _gpuFrozenAttempted = false;
+        }
     }
 
     private void PrepareFrozenSurface()
@@ -48,8 +57,38 @@ public sealed partial class RegionOverlayForm
         g.CompositingMode = CompositingMode.SourceOver;
     }
 
+    private bool TryPaintGpuSelection()
+    {
+        if (!_gpuFrozenAttempted)
+        {
+            _gpuFrozenAttempted = true;
+            try { _gpuFrozenRenderer = new GpuFrozenSelectionRenderer(Handle, _screenshot); }
+            catch (Exception ex) { AppDiagnostics.LogWarning("capture.gpu-selection-unavailable", ex.Message, ex); }
+        }
+        if (_gpuFrozenRenderer is null) return false;
+        try
+        {
+            _gpuFrozenRenderer.Paint(_selectionRect,
+                FastSelectionGeometry.ReadoutBounds(_selectionRect, _selectionEnd, ClientRectangle), _isSelecting && _hasSelection);
+            _fastUsedGpu = true;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("capture.gpu-selection-fallback", ex.Message, ex);
+            _gpuFrozenRenderer.Dispose();
+            _gpuFrozenRenderer = null;
+            return false;
+        }
+    }
+
     private void PaintFastRectangle(PaintEventArgs e, long started)
     {
+        if (TryPaintGpuSelection())
+        {
+            RecordFastRectangleFrame(started, e.ClipRectangle);
+            return;
+        }
         var g = e.Graphics;
         PaintFrozenPixels(g, e.ClipRectangle);
         if (_isSelecting && _hasSelection)
@@ -68,17 +107,24 @@ public sealed partial class RegionOverlayForm
                     TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
             }
 
+        }
+        RecordFastRectangleFrame(started, e.ClipRectangle);
+    }
+
+    private void RecordFastRectangleFrame(long started, Rectangle clip)
+    {
+        if (_isSelecting && _hasSelection)
+        {
             long elapsed = Stopwatch.GetTimestamp() - started;
             _fastDragFrames++;
             _fastDragTotalTicks += elapsed;
             _fastDragMaxTicks = Math.Max(_fastDragMaxTicks, elapsed);
         }
-
         if (!_firstPaintLogged)
         {
             _firstPaintLogged = true;
             PerformanceTrace.LogElapsed("perf.capture.overlay-first-paint", started,
-                $"{ClientSize.Width}x{ClientSize.Height} fast-rectangle");
+                $"{ClientSize.Width}x{ClientSize.Height} fast-rectangle backend={(_fastUsedGpu ? "Direct2D-GPU" : "GDI")}");
         }
     }
 
@@ -97,7 +143,7 @@ public sealed partial class RegionOverlayForm
         if (_fastDragFrames == 0) return;
         double ms = 1000.0 / Stopwatch.Frequency;
         AppDiagnostics.LogInfo("perf.capture.fast-rectangle",
-            $"frames={_fastDragFrames} avg={_fastDragTotalTicks * ms / _fastDragFrames:F2}ms max={_fastDragMaxTicks * ms:F2}ms");
+            $"backend={(_fastUsedGpu ? "Direct2D-GPU" : "GDI")} frames={_fastDragFrames} avg={_fastDragTotalTicks * ms / _fastDragFrames:F2}ms max={_fastDragMaxTicks * ms:F2}ms");
         _fastDragFrames = 0;
         _fastDragTotalTicks = _fastDragMaxTicks = 0;
     }

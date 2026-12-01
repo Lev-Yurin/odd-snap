@@ -632,6 +632,8 @@ public sealed partial class RegionOverlayForm
             _magGfx.Dispose();
             _magBitmap.Dispose();
             _committedAnnotationsBitmap?.Dispose();
+            _gpuFrozenRenderer?.Dispose();
+            _gpuFrozenRenderer = null;
             _frozenSurface?.Dispose();
             _frozenSurface = null;
             _emojiRenderer.Dispose();

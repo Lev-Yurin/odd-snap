@@ -24,3 +24,9 @@
 - Held-region layout cached until geometry changes; hover and drag invalidate only affected areas; clip-aware drawing avoids repainting both panels on each annotation movement.
 - Performance telemetry: `perf.capture.overlay-first-paint` and `perf.capture.fast-rectangle` report first paint and average/max paint duration. Native surface cleanup is tied to overlay disposal. Actual input latency needs measurement on the user's display.
 - Fixed previous Google AI dynamic-menu test failure (unsupported .NET regex flag in Playwright). Google live availability still not verified.
+
+## 0.8.54
+
+- Unified square button size, 4 px padding, 2 px internal spacing and 6 px selection gap for both panels. Both shrink together on small displays.
+- Hardware-only Direct2D renderer for initial rectangle selection, with one GPU bitmap upload and native GDI fallback on hardware/device failure. Annotation editing remains GDI/GDI+; no GPU speedup is claimed for that stage. Logs identify the active backend. Windows GPU and input latency require real-device verification.
+- Portable preview publishes multiple files to retain Playwright's driver and verifies it before artifact upload.

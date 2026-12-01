@@ -125,7 +125,7 @@ public sealed partial class RegionOverlayForm
             var items = group.ToArray();
             if (items.Length == 0) continue;
             var bounds = items.Select(t => t.Bounds).Aggregate(Rectangle.Union);
-            bounds.Inflate(4, 4);
+            bounds.Inflate(HeldRegionLayout.Padding, HeldRegionLayout.Padding);
             if (!Rectangle.Inflate(bounds, 12, 12).IntersectsWith(clip)) continue;
             WindowsDockRenderer.PaintSurface(g, bounds, UiChrome.ScaledToolbarCornerRadius);
             foreach (var item in items)
@@ -200,6 +200,8 @@ public sealed partial class RegionOverlayForm
         if (edges != 0 || (_mode == CaptureMode.Rectangle && _heldRegion.Contains(e.Location)))
         {
             _heldDragging = true;
+            HideToolbarTooltip();
+            _heldHoveredId = null;
             _heldDragEdges = edges;
             _heldDragStart = _heldRegion;
             _heldPointerStart = e.Location;

@@ -20,10 +20,14 @@ jobs:
       - name: Run application tests
         run: dotnet test src/OddSnap.Tests/OddSnap.Tests.csproj -c Release --logger "console;verbosity=normal"
       - name: Publish portable preview
-        run: dotnet publish src/OddSnap/OddSnap.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o preview
+        run: dotnet publish src/OddSnap/OddSnap.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o preview
       - name: Verify bundled browser automation driver
         shell: pwsh
         run: |
+          if (-not (Test-Path preview/.playwright)) {
+            $candidate = Get-ChildItem -Path src/OddSnap/bin/Release -Directory -Force -Recurse -Filter .playwright | Select-Object -First 1
+            if ($candidate) { Copy-Item -LiteralPath $candidate.FullName -Destination preview/.playwright -Recurse -Force }
+          }
           $driver = Get-ChildItem -LiteralPath preview/.playwright -Force -Recurse -Filter node.exe | Select-Object -First 1
           if (-not $driver) { throw 'Playwright browser driver is missing from preview output' }
       - uses: actions/upload-artifact@v4
