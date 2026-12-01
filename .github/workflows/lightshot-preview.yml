@@ -26,3 +26,4 @@ jobs:
           name: OddSnap-Lightshot-preview-win-x64
           path: preview/
           if-no-files-found: error
+          include-hidden-files: true

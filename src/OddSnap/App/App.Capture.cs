@@ -479,7 +479,7 @@ public partial class App
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
                 UiScale = _settingsService.Settings.UiScale,
-                ContextToolbarScalePercent = _settingsService.Settings.ContextToolbarScalePercent,
+                ContextToolbarScalePercent = _settingsService.Settings.CompactContextToolbarScalePercent,
                 UseHeldRegionWorkflow = !useAiRedirect
             };
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);

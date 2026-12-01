@@ -31,7 +31,7 @@ public partial class SettingsWindow
         _loadingContextToolbarScale = true;
         try
         {
-            ContextToolbarScaleCombo.SelectedIndex = Math.Clamp((int)Math.Round((_settingsService.Settings.ContextToolbarScalePercent - 100) / 25.0), 0, 6);
+            ContextToolbarScaleCombo.SelectedIndex = Math.Clamp((int)Math.Round((_settingsService.Settings.CompactContextToolbarScalePercent - 75) / 25.0), 0, 4);
         }
         finally { _loadingContextToolbarScale = false; }
         RefreshToolbarLayoutDesigner();
@@ -41,12 +41,12 @@ public partial class SettingsWindow
     {
         if (_loadingContextToolbarScale || _settingsService is null || ContextToolbarScaleCombo.SelectedIndex < 0)
             return;
-        int previous = _settingsService.Settings.ContextToolbarScalePercent;
-        _settingsService.Settings.ContextToolbarScalePercent = 100 + 25 * ContextToolbarScaleCombo.SelectedIndex;
+        int previous = _settingsService.Settings.CompactContextToolbarScalePercent;
+        _settingsService.Settings.CompactContextToolbarScalePercent = 75 + 25 * ContextToolbarScaleCombo.SelectedIndex;
         try { _settingsService.Save(); }
         catch (Exception ex)
         {
-            _settingsService.Settings.ContextToolbarScalePercent = previous;
+            _settingsService.Settings.CompactContextToolbarScalePercent = previous;
             AppDiagnostics.LogError("settings.context-toolbar-scale", ex);
             LoadToolbarLayoutDesigner();
             ToastWindow.ShowError("Toolbar layout failed", ex.Message);

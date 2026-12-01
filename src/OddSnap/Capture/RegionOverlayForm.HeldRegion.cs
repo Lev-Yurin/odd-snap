@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Windows.Forms;
@@ -19,7 +18,7 @@ public sealed partial class RegionOverlayForm
     private string? _heldHoveredId;
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public int ContextToolbarScalePercent { get; set; } = 200;
+    public int ContextToolbarScalePercent { get; set; } = 100;
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public bool UseHeldRegionWorkflow { get; set; } = true;
@@ -76,9 +75,9 @@ public sealed partial class RegionOverlayForm
         if (_heldRegion.IsEmpty) return buttons;
         var area = HeldMonitorBounds();
         if (area.Width < 1 || area.Height < 1) return buttons;
-        var scale = Math.Clamp(ContextToolbarScalePercent, 100, 250) / 100.0;
+        int size = (int)Math.Round(32 * Math.Clamp(ContextToolbarScalePercent, 75, 175) / 100.0);
         var layout = HeldRegionLayout.Calculate(area, _heldRegion, HeldTools.Length, HeldActions.Length,
-            (int)Math.Round(36 * scale), (int)Math.Round(60 * scale), (int)Math.Round(28 * scale));
+            size, size, size);
         for (int i = 0; i < HeldTools.Length; i++)
         {
             var t = HeldTools[i];
@@ -115,7 +114,7 @@ public sealed partial class RegionOverlayForm
             var items = group.ToArray();
             if (items.Length == 0) continue;
             var bounds = items.Select(t => t.Bounds).Aggregate(Rectangle.Union);
-            bounds.Inflate(5, 5);
+            bounds.Inflate(4, 4);
             WindowsDockRenderer.PaintSurface(g, bounds, UiChrome.ScaledToolbarCornerRadius);
             foreach (var item in items)
             {
@@ -127,14 +126,26 @@ public sealed partial class RegionOverlayForm
                     var swatch = Rectangle.Inflate(item.Bounds, -item.Bounds.Width / 4, -item.Bounds.Height / 4);
                     g.FillEllipse(brush, swatch);
                 }
-                else if (item.Mode.HasValue)
-                    DrawIcon(g, GetToolbarIconId(item.Id), item.Bounds, UiChrome.SurfaceTextPrimary, active);
                 else
                 {
-                    string label = item.Id == "undo" ? "↶" : LocalizationService.Translate(item.Label);
-                    using var font = UiChrome.ChromeFont(item.Id is "undo" or "close" ? 20f : 10f);
-                    TextRenderer.DrawText(g, label, font, item.Bounds, UiChrome.SurfaceTextPrimary,
-                        TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+                    string icon = item.Id switch
+                    {
+                        "lens" => "search",
+                        "googleai" => "ai_redirect",
+                        "translate" => "translate",
+                        _ => GetToolbarIconId(item.Id)
+                    };
+                    if (icon == "translate")
+                    {
+                        using var font = new Font(UiChrome.FallbackFamilyName, Math.Max(8f, item.Bounds.Height * 0.30f), FontStyle.Bold, GraphicsUnit.Pixel);
+                        TextRenderer.DrawText(g, "A↔Я", font, item.Bounds, UiChrome.SurfaceTextPrimary,
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                    }
+                    else
+                    {
+                        float inset = Math.Max(3f, item.Bounds.Width * 0.20f);
+                        FluentIcons.DrawIcon(g, icon, item.Bounds, UiChrome.SurfaceTextPrimary, inset, active);
+                    }
                 }
             }
         }
@@ -205,7 +216,7 @@ public sealed partial class RegionOverlayForm
                     var anchor = hovered.Bounds;
                     anchor.Offset(_virtualBounds.Location);
                     var label = hovered.Id is "lens" or "googleai"
-                        ? LocalizationService.Translate(hovered.Id == "lens" ? "Search image on Google Lens" : "Open Google AI Mode and copy image")
+                        ? hovered.Id == "lens" ? LocalizationService.Translate("Search image on Google Lens") : (LocalizationService.CurrentLanguageCode == "ru" ? "Прикрепить изображение в режиме ИИ Google" : "Attach image in Google AI Mode")
                         : LocalizationService.Translate(hovered.Label);
                     _toolbarToolTip.ShowNear(this, label, anchor, false);
                 }
@@ -323,21 +334,18 @@ public sealed partial class RegionOverlayForm
                 if (ShowHeldDialog(dialog) != DialogResult.OK) return;
                 crop.Save(dialog.FileName, ImageFormat.Png);
             }
-            else
+            else if (id == "copy")
             {
                 ClipboardService.CopyToClipboard(crop);
-                if (id is "lens" or "googleai")
-                {
-                    if (id == "lens")
-                    {
-                        if (!GoogleLensBrowserHandoff.TryOpen(crop))
-                            Process.Start(new ProcessStartInfo("https://lens.google.com/") { UseShellExecute = true });
-                    }
-                    else
-                    {
-                        Process.Start(new ProcessStartInfo("https://www.google.com/ai") { UseShellExecute = true });
-                    }
-                }
+            }
+            else if (id == "lens")
+            {
+                if (!GoogleLensBrowserHandoff.TryOpen(crop))
+                    throw new InvalidOperationException(LocalizationService.CurrentLanguageCode == "ru" ? "Не удалось открыть поиск Google Lens. Снимок остался выделенным." : "Could not open Google Lens. The selection is still available.");
+            }
+            else if (id == "googleai")
+            {
+                GoogleAiBrowserHandoff.Start(crop);
             }
             HeldRegionCompleted?.Invoke(_heldRegion);
             Close();

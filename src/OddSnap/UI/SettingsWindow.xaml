@@ -776,13 +776,11 @@
                         <StackPanel>
                             <TextBlock Text="Scale the annotation and action panels after selecting a region." Style="{StaticResource InfoText}" TextWrapping="Wrap"/>
                             <ComboBox x:Name="ContextToolbarScaleCombo" Margin="0,8,0,0" SelectionChanged="ContextToolbarScaleCombo_SelectionChanged">
+                                <ComboBoxItem Content="75%" Tag="75"/>
                                 <ComboBoxItem Content="100%" Tag="100"/>
                                 <ComboBoxItem Content="125%" Tag="125"/>
                                 <ComboBoxItem Content="150%" Tag="150"/>
                                 <ComboBoxItem Content="175%" Tag="175"/>
-                                <ComboBoxItem Content="200%" Tag="200"/>
-                                <ComboBoxItem Content="225%" Tag="225"/>
-                                <ComboBoxItem Content="250%" Tag="250"/>
                             </ComboBox>
                         </StackPanel>
                     </Border>

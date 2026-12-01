@@ -12,3 +12,8 @@
 - Fork update URLs point to the fork, not upstream. Preview version 0.8.51. Quit original OddSnap before running this portable build; they still share the single-instance lock and hotkeys.
 
 - Fresh settings default to Russian UI and Russian translation target (existing user settings are respected). Last-region tracking now works for held-region actions. Existing dedicated AI redirect retains its immediate-capture behavior. The regular region hotkey remains configurable; defaults to Alt+backtick to avoid automatically taking Print Screen from other apps.
+
+## 0.8.52 — compact panels and Google uploads
+
+- Both panels use square 32 px buttons by default and compact icons with tooltips. Size is configurable from 75% to 175%; the previous oversized setting is deliberately reset by the new settings field.
+- Copy is the only image action that writes to the clipboard. Lens submits the selected PNG in the browser directly to Google's v3 upload endpoint. Google AI Mode uses Playwright to attach the image to the actual Google composer, without submitting a question. It opens a dedicated Chrome profile, falling back to Edge; login may be needed once. The existing personal browser profile is not accessed. On failure the user can save the image for manual attachment. Live Google behavior and account/region availability remain external dependencies.

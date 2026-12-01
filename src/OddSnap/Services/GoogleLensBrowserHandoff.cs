@@ -20,7 +20,7 @@ internal static class GoogleLensBrowserHandoff
             using var png = new MemoryStream();
             image.Save(png, ImageFormat.Png);
             if (png.Length > 20 * 1024 * 1024) return false;
-            var html = BuildPage(Convert.ToBase64String(png.ToArray()));
+            var html = BuildPage(Convert.ToBase64String(png.ToArray()), image.Width, image.Height);
             var token = Guid.NewGuid().ToString("N");
             listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start(4);
@@ -37,24 +37,36 @@ internal static class GoogleLensBrowserHandoff
         }
     }
 
-    internal static string BuildPage(string pngBase64) => """
+    internal static string BuildPage(string pngBase64, int width = 1, int height = 1) => """
         <!doctype html><html lang="en"><meta charset="utf-8">
         <meta name="referrer" content="no-referrer">
         <title>OddSnap — Google Lens</title>
-        <p>Opening Google Lens… If it fails, open Google Lens and paste the copied image.</p>
-        <form id="upload" method="POST" enctype="multipart/form-data" action="https://www.google.com/searchbyimage/upload">
+        <p>Opening Google Lens… / Открываем Google Lens…</p>
+        <form id="upload" method="POST" enctype="multipart/form-data" action="https://lens.google.com/v3/upload?ep=ccm&amp;hl=ru">
         <input type="file" id="image" name="encoded_image" accept="image/png"><button type="submit">Search image</button>
         </form>
-        <p><a href="https://lens.google.com/">Open Google Lens manually</a></p>
+        <p><a id="download" download="screenshot.png">Save image for manual upload / Сохранить для ручной загрузки</a></p>
         <script>
         try {
             const bytes = Uint8Array.from(atob('
         """ + pngBase64 + """
         '), c => c.charCodeAt(0));
             const dt = new DataTransfer();
-            dt.items.add(new File([bytes], 'screenshot.png', {type:'image/png'}));
+            const image = new File([bytes], 'screenshot.png', {type:'image/png'});
+            document.getElementById('download').href = URL.createObjectURL(image);
+            dt.items.add(image);
             document.getElementById('image').files = dt.files;
-            document.getElementById('upload').submit();
+            const form = document.getElementById('upload');
+            const url = new URL(form.action);
+            url.searchParams.set('st', String(Date.now()));
+            url.searchParams.set('vpw', '
+        """ + width.ToString(System.Globalization.CultureInfo.InvariantCulture) + """
+        ');
+            url.searchParams.set('vph', '
+        """ + height.ToString(System.Globalization.CultureInfo.InvariantCulture) + """
+        ');
+            form.action = url.href;
+            form.submit();
         } catch(e) { console.error(e); }
         </script></html>
         """;
