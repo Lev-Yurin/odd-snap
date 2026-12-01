@@ -34,11 +34,11 @@ public sealed partial class RegionOverlayForm
         Activate();
         Focus();
         _escapeHook = CaptureEscapeKeyHook.Install(this, Cancel);
-        QueueToolbarReady();
+        if (!FastRectangleActive) QueueToolbarReady();
         Invalidate();
 
         WindowDetector.ClearSnapshot();
-        if (_windowDetectionMode != WindowDetectionMode.Off)
+        if (!FastRectangleActive && _windowDetectionMode != WindowDetectionMode.Off)
         {
             _ = Task.Run(async () =>
             {
@@ -98,6 +98,13 @@ public sealed partial class RegionOverlayForm
 
         try
         {
+            UpdateFastRectanglePaintStyle();
+            if (FastRectangleActive)
+            {
+                // The frozen pixels are prepared once, before the window is shown.
+                PrepareFrozenSurface();
+                return;
+            }
             if (ShowCaptureMagnifier)
                 BuildMagnifier();
             WarmSelectionChromeForFirstMove();
@@ -625,6 +632,8 @@ public sealed partial class RegionOverlayForm
             _magGfx.Dispose();
             _magBitmap.Dispose();
             _committedAnnotationsBitmap?.Dispose();
+            _frozenSurface?.Dispose();
+            _frozenSurface = null;
             _emojiRenderer.Dispose();
             _hexFont.Dispose();
             _rgbFont.Dispose();

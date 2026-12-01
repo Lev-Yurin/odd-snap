@@ -193,6 +193,7 @@ public sealed partial class RegionOverlayForm
         HideFontSearchBox();
         _emojiHovered = -1;
         _mode = m;
+        UpdateFastRectanglePaintStyle();
         _activeToolId = toolId ?? _visibleTools.FirstOrDefault(t => t.Mode == m)?.Id;
         _hasSelection = false;
         _hasDragged = false;

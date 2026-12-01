@@ -25,6 +25,13 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if (MoveHeldRegion(e)) return;
+        if (FastRectangleActive)
+        {
+            // WM_PAINT coalesces invalidations. Keep the latest pointer position;
+            // do not enqueue a WinForms timer or rebuild capture chrome on each move.
+            if (_isSelecting) ProcessSelectionDragMove(e.Location);
+            return;
+        }
         if (_mode == CaptureMode.Freeform && _isSelecting)
         {
             _selectionEnd = e.Location;
@@ -62,7 +69,7 @@ public sealed partial class RegionOverlayForm
         bool needsRepaint = false;
         bool toolbarDirty = false;
 
-        if (UpdateToolbarAnchorForClientPoint(e.Location))
+        if (_heldRegion.IsEmpty && UpdateToolbarAnchorForClientPoint(e.Location))
             toolbarDirty = true;
 
         if (_textSelecting && _isTyping && _textBox != null)
@@ -494,7 +501,7 @@ public sealed partial class RegionOverlayForm
             return;
 
         _autoDetectActive = false;
-        ResetAutoDetectUpdateQueue();
+        if (!FastRectangleActive) ResetAutoDetectUpdateQueue();
 
         var oldSelectionRect = _selectionRect;
         var oldSelectionCursor = _selectionEnd;
@@ -513,8 +520,13 @@ public sealed partial class RegionOverlayForm
         if (_selectionRect.Width > 3 || _selectionRect.Height > 3)
             _hasDragged = true;
         _hasSelection = _selectionRect.Width > 2 && _selectionRect.Height > 2;
-        InvalidateSelectionChrome(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
-        UpdateSelectionCaptureChrome(location);
+        if (FastRectangleActive)
+            InvalidateFastSelection(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
+        else
+        {
+            InvalidateSelectionChrome(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
+            UpdateSelectionCaptureChrome(location);
+        }
     }
 
     private void InvalidateLivePreview(Rectangle oldBounds, Rectangle newBounds, int pad)

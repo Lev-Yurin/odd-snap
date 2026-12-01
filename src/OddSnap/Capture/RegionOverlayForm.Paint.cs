@@ -28,6 +28,11 @@ public sealed partial class RegionOverlayForm
     protected override void OnPaint(PaintEventArgs e)
     {
         var paintStarted = PerformanceTrace.Timestamp();
+        if (FastRectangleActive)
+        {
+            PaintFastRectangle(e, paintStarted);
+            return;
+        }
         var g = e.Graphics;
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.None;
@@ -39,7 +44,11 @@ public sealed partial class RegionOverlayForm
         // directly into the clipped paint region.
         var clip = e.ClipRectangle;
         g.CompositingMode = CompositingMode.SourceCopy;
-        if (ShouldCacheCommittedAnnotationsBitmap())
+        if (!_heldRegion.IsEmpty && _undoStack.Count == 0 && _renderSkipIndex < 0 && _frozenSurface is not null)
+        {
+            PaintFrozenPixels(g, clip);
+        }
+        else if (ShouldCacheCommittedAnnotationsBitmap())
         {
             var committed = GetCommittedAnnotationsBitmap();
             g.DrawImage(committed, clip, clip, GraphicsUnit.Pixel);
@@ -150,7 +159,7 @@ public sealed partial class RegionOverlayForm
 
         DrawCrosshairGuides(g);
         DrawCaptureMagnifier(g);
-        PaintHeldRegion(g);
+        PaintHeldRegion(g, clip);
 
         if (!_hasSelection)
             _lastSelectionRect = Rectangle.Empty;

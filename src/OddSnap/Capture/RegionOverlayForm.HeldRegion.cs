@@ -16,6 +16,10 @@ public sealed partial class RegionOverlayForm
     private int _heldDragEdges;
     private bool _heldDragging;
     private string? _heldHoveredId;
+    private Rectangle _heldButtonsRegion;
+    private int _heldButtonsScale;
+    private List<(string Id, string Label, CaptureMode? Mode, Rectangle Bounds)> _heldButtons = new();
+    private static readonly SolidBrush HeldDimBrush = new(Color.FromArgb(105, Color.Black));
 
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public int ContextToolbarScalePercent { get; set; } = 100;
@@ -49,6 +53,8 @@ public sealed partial class RegionOverlayForm
     private void HoldRegion(Rectangle region)
     {
         _heldRegion = Rectangle.Intersect(ClientRectangle, region);
+        UpdateFastRectanglePaintStyle();
+        LogFastRectanglePerformance();
         _hasSelection = false;
         _selectionRect = Rectangle.Empty;
         _lastSelectionRect = Rectangle.Empty;
@@ -71,7 +77,12 @@ public sealed partial class RegionOverlayForm
 
     private List<(string Id, string Label, CaptureMode? Mode, Rectangle Bounds)> HeldRegionButtons()
     {
-        var buttons = new List<(string, string, CaptureMode?, Rectangle)>();
+        if (_heldButtonsRegion == _heldRegion && _heldButtonsScale == ContextToolbarScalePercent)
+            return _heldButtons;
+        _heldButtonsRegion = _heldRegion;
+        _heldButtonsScale = ContextToolbarScalePercent;
+        var buttons = new List<(string Id, string Label, CaptureMode? Mode, Rectangle Bounds)>(HeldTools.Length + HeldActions.Length);
+        _heldButtons = buttons;
         if (_heldRegion.IsEmpty) return buttons;
         var area = HeldMonitorBounds();
         if (area.Width < 1 || area.Height < 1) return buttons;
@@ -91,20 +102,20 @@ public sealed partial class RegionOverlayForm
         return buttons;
     }
 
-    private void PaintHeldRegion(Graphics g)
+    private void PaintHeldRegion(Graphics g, Rectangle clip)
     {
         if (_heldRegion.IsEmpty) return;
-        using var outside = new Region(ClientRectangle);
-        outside.Exclude(_heldRegion);
-        using var dim = new SolidBrush(Color.FromArgb(105, Color.Black));
-        g.FillRegion(dim, outside);
-        SelectionFrameRenderer.DrawRectangle(g, _heldRegion, fill: false);
+        foreach (var outside in FastSelectionGeometry.Difference(clip, _heldRegion))
+            g.FillRectangle(HeldDimBrush, outside);
+        if (FastSelectionGeometry.BorderStrips(_heldRegion, 8).Any(r => r.IntersectsWith(clip)))
+            SelectionFrameRenderer.DrawRectangle(g, _heldRegion, fill: false);
 
         foreach (int x in new[] { _heldRegion.Left, _heldRegion.Left + _heldRegion.Width / 2, _heldRegion.Right })
         foreach (int y in new[] { _heldRegion.Top, _heldRegion.Top + _heldRegion.Height / 2, _heldRegion.Bottom })
         {
             if (x == _heldRegion.Left + _heldRegion.Width / 2 && y == _heldRegion.Top + _heldRegion.Height / 2) continue;
-            WindowsHandleRenderer.Paint(g, WindowsHandleRenderer.CenteredAt(new PointF(x, y)));
+            if (Rectangle.Inflate(new Rectangle(x, y, 1, 1), 8, 8).IntersectsWith(clip))
+                WindowsHandleRenderer.Paint(g, WindowsHandleRenderer.CenteredAt(new PointF(x, y)));
         }
 
         var buttons = HeldRegionButtons();
@@ -115,9 +126,11 @@ public sealed partial class RegionOverlayForm
             if (items.Length == 0) continue;
             var bounds = items.Select(t => t.Bounds).Aggregate(Rectangle.Union);
             bounds.Inflate(4, 4);
+            if (!Rectangle.Inflate(bounds, 12, 12).IntersectsWith(clip)) continue;
             WindowsDockRenderer.PaintSurface(g, bounds, UiChrome.ScaledToolbarCornerRadius);
             foreach (var item in items)
             {
+                if (!Rectangle.Inflate(item.Bounds, 3, 3).IntersectsWith(clip)) continue;
                 bool active = item.Mode.HasValue && item.Mode.Value == _mode;
                 WindowsDockRenderer.PaintButton(g, item.Bounds, active, item.Id == _heldHoveredId);
                 if (item.Id == "color")
@@ -139,7 +152,7 @@ public sealed partial class RegionOverlayForm
                     {
                         using var font = new Font(UiChrome.FallbackFamilyName, Math.Max(8f, item.Bounds.Height * 0.30f), FontStyle.Bold, GraphicsUnit.Pixel);
                         TextRenderer.DrawText(g, "A↔Я", font, item.Bounds, UiChrome.SurfaceTextPrimary,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
                     }
                     else
                     {
@@ -204,12 +217,15 @@ public sealed partial class RegionOverlayForm
         {
             if (e.Button != MouseButtons.None || _isTyping) return false;
             var edges = HeldRegionEdges(e.Location);
-            var hovered = HeldRegionButtons().AsEnumerable().Reverse().FirstOrDefault(b => b.Bounds.Contains(e.Location));
+            var buttons = HeldRegionButtons();
+            var hovered = buttons.FindLast(b => b.Bounds.Contains(e.Location));
             if (_heldHoveredId != hovered.Id)
             {
+                foreach (var button in buttons)
+                    if (button.Id == _heldHoveredId || button.Id == hovered.Id)
+                        Invalidate(Rectangle.Inflate(button.Bounds, 12, 12));
                 _heldHoveredId = hovered.Id;
                 HideToolbarTooltip();
-                Invalidate();
                 if (hovered.Id is not null)
                 {
                     _toolbarToolTip ??= new WindowsToolTip();
@@ -254,8 +270,16 @@ public sealed partial class RegionOverlayForm
             if ((_heldDragEdges & 8) != 0) bottom = Math.Clamp(bottom + dy, Math.Min(area.Bottom, top + 3), area.Bottom);
             r = Rectangle.FromLTRB(left, top, right, bottom);
         }
+        if (r == _heldRegion) return true;
+        var previous = _heldRegion;
+        var previousButtons = HeldRegionButtons();
         _heldRegion = r;
-        Invalidate();
+        foreach (var strip in FastSelectionGeometry.Difference(previous, r)) Invalidate(Rectangle.Inflate(strip, 2, 2));
+        foreach (var strip in FastSelectionGeometry.Difference(r, previous)) Invalidate(Rectangle.Inflate(strip, 2, 2));
+        foreach (var strip in FastSelectionGeometry.BorderStrips(previous, 12)) Invalidate(strip);
+        foreach (var strip in FastSelectionGeometry.BorderStrips(r, 12)) Invalidate(strip);
+        foreach (var button in previousButtons) Invalidate(Rectangle.Inflate(button.Bounds, 16, 16));
+        foreach (var button in HeldRegionButtons()) Invalidate(Rectangle.Inflate(button.Bounds, 16, 16));
         return true;
     }
 

@@ -16,11 +16,11 @@ internal static class GoogleAiBrowserHandoff
 
     private static readonly Regex UploadNames = new(
         @"^(upload|attach|add|choose|select)( an?| the)? (images?|photos?|files?|attachments?)(\b.*)?$|^(загрузить|прикрепить|добавить|выбрать) (изображени[ея]|фото|файл[ы]?)(\b.*)?$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     private static readonly Regex MenuNames = new(
         @"^(image menu|add images? and files?|add files and more|add attachments?|add more|add|plus|\+|image|files?|меню изображений|добавить|вложения|файлы)$",
-        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        RegexOptions.IgnoreCase);
 
     internal static void Start(Bitmap image)
     {

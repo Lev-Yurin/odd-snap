@@ -17,3 +17,10 @@
 
 - Both panels use square 32 px buttons by default and compact icons with tooltips. Size is configurable from 75% to 175%; the previous oversized setting is deliberately reset by the new settings field.
 - Copy is the only image action that writes to the clipboard. Lens submits the selected PNG in the browser directly to Google's v3 upload endpoint. Google AI Mode uses Playwright to attach the image to the actual Google composer, without submitting a question. It opens a dedicated Chrome profile, falling back to Edge; login may be needed once. The existing personal browser profile is not accessed. On failure the user can save the image for manual attachment. Live Google behavior and account/region availability remain external dependencies.
+
+## 0.8.53 — fast frozen selection
+
+- Rectangle workflow captures the desktop once and reuses a native 32-bit memory surface. Native GDI BitBlt draws frozen pixels; mouse movement invalidates old/new outline strips and a compact size label instead of repainting the selection interior. No delayed selection timer, live window hover detection, magnifier or crosshair in this initial stage. Window detection on click remains available. Outside dimming and tools appear after release. Dedicated capture modes retain their existing behavior. The user can choose current-screen capture in settings to reduce memory on multi-monitor setups.
+- Held-region layout cached until geometry changes; hover and drag invalidate only affected areas; clip-aware drawing avoids repainting both panels on each annotation movement.
+- Performance telemetry: `perf.capture.overlay-first-paint` and `perf.capture.fast-rectangle` report first paint and average/max paint duration. Native surface cleanup is tied to overlay disposal. Actual input latency needs measurement on the user's display.
+- Fixed previous Google AI dynamic-menu test failure (unsupported .NET regex flag in Playwright). Google live availability still not verified.
