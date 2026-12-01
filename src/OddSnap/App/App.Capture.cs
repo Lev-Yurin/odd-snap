@@ -537,8 +537,7 @@ public partial class App
             overlay.HeldRegionTextRequested += (sel, translate) =>
             {
                 overlay.Hide();
-                using var annotated = overlay.RenderAnnotatedBitmap();
-                var cropped = ScreenCapture.CropRegion(annotated, sel);
+                var cropped = overlay.RenderAnnotatedRegion(sel);
                 overlay.Close();
                 HandleOcrResult(cropped, forceCopy: !translate, autoTranslate: translate);
             };

@@ -101,8 +101,7 @@ public sealed partial class RegionOverlayForm
             UpdateFastRectanglePaintStyle();
             if (FastRectangleActive)
             {
-                // The frozen pixels are prepared once, before the window is shown.
-                PrepareFrozenSurface();
+                // GPU upload occurs on first paint. Allocate the CPU DIB only if needed.
                 return;
             }
             if (ShowCaptureMagnifier)

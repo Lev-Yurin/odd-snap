@@ -131,38 +131,78 @@ public sealed partial class RegionOverlayForm
             foreach (var item in items)
             {
                 if (!Rectangle.Inflate(item.Bounds, 3, 3).IntersectsWith(clip)) continue;
-                bool active = item.Mode.HasValue && item.Mode.Value == _mode;
-                WindowsDockRenderer.PaintButton(g, item.Bounds, active, item.Id == _heldHoveredId);
-                if (item.Id == "color")
-                {
-                    using var brush = new SolidBrush(_toolColor);
-                    var swatch = Rectangle.Inflate(item.Bounds, -item.Bounds.Width / 4, -item.Bounds.Height / 4);
-                    g.FillEllipse(brush, swatch);
-                }
-                else
-                {
-                    string icon = item.Id switch
-                    {
-                        "lens" => "search",
-                        "googleai" => "ai_redirect",
-                        "translate" => "translate",
-                        _ => GetToolbarIconId(item.Id)
-                    };
-                    if (icon == "translate")
-                    {
-                        using var font = new Font(UiChrome.FallbackFamilyName, Math.Max(8f, item.Bounds.Height * 0.30f), FontStyle.Bold, GraphicsUnit.Pixel);
-                        TextRenderer.DrawText(g, "A↔Я", font, item.Bounds, UiChrome.SurfaceTextPrimary,
-                            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.PreserveGraphicsClipping);
-                    }
-                    else
-                    {
-                        float inset = Math.Max(3f, item.Bounds.Width * 0.20f);
-                        FluentIcons.DrawIcon(g, icon, item.Bounds, UiChrome.SurfaceTextPrimary, inset, active);
-                    }
-                }
+                PaintHeldButton(g, item, item.Bounds);
             }
         }
         if (_isTyping && _fontPickerOpen) PaintFontPicker(g);
+    }
+
+    private void PaintHeldButton(Graphics g, (string Id, string Label, CaptureMode? Mode, Rectangle Bounds) item, Rectangle bounds)
+    {
+        bool active = item.Mode.HasValue && item.Mode.Value == _mode;
+        WindowsDockRenderer.PaintButton(g, bounds, active, item.Id == _heldHoveredId);
+        if (item.Id == "color")
+        {
+            using var brush = new SolidBrush(_toolColor);
+            var swatch = Rectangle.Inflate(bounds, -bounds.Width / 4, -bounds.Height / 4);
+            g.FillEllipse(brush, swatch);
+        }
+        else
+        {
+            string icon = item.Id switch
+            {
+                "lens" => "search",
+                "googleai" => "ai_redirect",
+                "translate" => "translate",
+                _ => GetToolbarIconId(item.Id)
+            };
+            if (icon == "translate")
+            {
+                using var font = new Font(UiChrome.FallbackFamilyName, Math.Max(8f, bounds.Height * 0.30f), FontStyle.Bold, GraphicsUnit.Pixel);
+                using var brush = new SolidBrush(UiChrome.SurfaceTextPrimary);
+                using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("A↔Я", font, brush, bounds, format);
+            }
+            else
+            {
+                float inset = Math.Max(3f, bounds.Width * 0.20f);
+                FluentIcons.DrawIcon(g, icon, bounds, UiChrome.SurfaceTextPrimary, inset, active);
+            }
+        }
+    }
+
+    private const int HeldPanelTextureMargin = 12;
+
+    private static Rectangle HeldPanelTextureBounds(List<(string Id, string Label, CaptureMode? Mode, Rectangle Bounds)> items, int start, int count)
+    {
+        if (count <= 0) return Rectangle.Empty;
+        var bounds = items[start].Bounds;
+        for (int i = start + 1; i < start + count; i++) bounds = Rectangle.Union(bounds, items[i].Bounds);
+        int padding = HeldRegionLayout.Padding + HeldPanelTextureMargin;
+        return Rectangle.Inflate(bounds, padding, padding);
+    }
+
+    private Bitmap MakeHeldPanelTexture(List<(string Id, string Label, CaptureMode? Mode, Rectangle Bounds)> items,
+        int start, int count, Rectangle textureBounds)
+    {
+        var bitmap = new Bitmap(textureBounds.Width, textureBounds.Height, PixelFormat.Format32bppPArgb);
+        try
+        {
+            using var g = Graphics.FromImage(bitmap);
+            ApplyUiGraphics(g);
+            var background = new Rectangle(HeldPanelTextureMargin, HeldPanelTextureMargin,
+                textureBounds.Width - 2 * HeldPanelTextureMargin, textureBounds.Height - 2 * HeldPanelTextureMargin);
+            WindowsDockRenderer.PaintSurface(g, background, UiChrome.ScaledToolbarCornerRadius);
+            for (int i = start; i < start + count; i++)
+            {
+                var item = items[i];
+                var button = item.Bounds;
+                button.Offset(-textureBounds.X, -textureBounds.Y);
+                PaintHeldButton(g, item, button);
+            }
+            return bitmap;
+        }
+        catch { bitmap.Dispose(); throw; }
     }
 
     private int HeldRegionEdges(Point p)
@@ -273,6 +313,12 @@ public sealed partial class RegionOverlayForm
             r = Rectangle.FromLTRB(left, top, right, bottom);
         }
         if (r == _heldRegion) return true;
+        if (GpuHeldRectangleActive)
+        {
+            _heldRegion = r;
+            Invalidate();
+            return true;
+        }
         var previous = _heldRegion;
         var previousButtons = HeldRegionButtons();
         _heldRegion = r;
@@ -352,8 +398,7 @@ public sealed partial class RegionOverlayForm
 
         try
         {
-            using var annotated = RenderAnnotatedBitmap();
-            using var crop = ScreenCapture.CropRegion(annotated, _heldRegion);
+            using var crop = RenderAnnotatedRegion(_heldRegion);
             if (id == "save")
             {
                 using var dialog = new SaveFileDialog { Filter = "PNG (*.png)|*.png", FileName = "Screenshot.png", AddExtension = true, DefaultExt = "png" };

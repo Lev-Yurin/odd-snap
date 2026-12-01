@@ -13,6 +13,7 @@ public sealed partial class RegionOverlayForm
     private GpuFrozenSelectionRenderer? _gpuFrozenRenderer;
     private bool _gpuFrozenAttempted;
     private bool _fastUsedGpu;
+    private (Size Tools, Size Actions, string? Hover, int Color, int Theme) ? _gpuPanelKey;
     private bool _frozenSurfaceAttempted;
     private bool _fastRectanglePaintStyle;
     private int _fastDragFrames;
@@ -22,9 +23,12 @@ public sealed partial class RegionOverlayForm
     private bool FastRectangleActive => UseHeldRegionWorkflow && _mode == CaptureMode.Rectangle &&
         _heldRegion.IsEmpty && _undoStack.Count == 0 && !_isTyping;
 
+    private bool GpuHeldRectangleActive => _gpuFrozenRenderer is not null && _mode == CaptureMode.Rectangle &&
+        !_heldRegion.IsEmpty && _undoStack.Count == 0 && _renderSkipIndex < 0 && !_isTyping;
+
     private void UpdateFastRectanglePaintStyle()
     {
-        bool fast = FastRectangleActive;
+        bool fast = FastRectangleActive || GpuHeldRectangleActive;
         if (_fastRectanglePaintStyle == fast) return;
         _fastRectanglePaintStyle = fast;
         // The native WM_PAINT update region keeps disjoint edge strips disjoint.
@@ -35,6 +39,7 @@ public sealed partial class RegionOverlayForm
             _gpuFrozenRenderer?.Dispose();
             _gpuFrozenRenderer = null;
             _gpuFrozenAttempted = false;
+            _gpuPanelKey = null;
         }
     }
 
@@ -48,6 +53,7 @@ public sealed partial class RegionOverlayForm
 
     private void PaintFrozenPixels(Graphics g, Rectangle clip)
     {
+        PrepareFrozenSurface();
         if (_frozenSurface?.TryPaint(g, clip) == true) return;
         // Fallback also uses the frozen bitmap, never a new desktop capture.
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
@@ -78,6 +84,41 @@ public sealed partial class RegionOverlayForm
             AppDiagnostics.LogWarning("capture.gpu-selection-fallback", ex.Message, ex);
             _gpuFrozenRenderer.Dispose();
             _gpuFrozenRenderer = null;
+            return false;
+        }
+    }
+
+    private bool TryPaintGpuHeldRectangle()
+    {
+        if (!GpuHeldRectangleActive) return false;
+        try
+        {
+            var buttons = HeldRegionButtons();
+            if (buttons.Count != HeldTools.Length + HeldActions.Length)
+                throw new InvalidOperationException("Held panel geometry is unavailable.");
+            var tools = HeldPanelTextureBounds(buttons, 0, HeldTools.Length);
+            var actions = HeldPanelTextureBounds(buttons, HeldTools.Length, HeldActions.Length);
+            var theme = HashCode.Combine(Helpers.UiChrome.SurfacePill.ToArgb(),
+                Helpers.UiChrome.SurfaceTextPrimary.ToArgb(), Helpers.UiChrome.ScaledToolbarCornerRadius);
+            var key = (tools.Size, actions.Size, _heldHoveredId, _toolColor.ToArgb(), theme);
+            if (_gpuPanelKey != key)
+            {
+                using var toolTexture = MakeHeldPanelTexture(buttons, 0, HeldTools.Length, tools);
+                using var actionTexture = MakeHeldPanelTexture(buttons, HeldTools.Length, HeldActions.Length, actions);
+                _gpuFrozenRenderer!.UpdateHeldPanels(toolTexture, actionTexture);
+                _gpuPanelKey = key;
+            }
+            _gpuFrozenRenderer!.PaintHeld(_heldRegion, tools, actions, Helpers.UiChrome.IsDark);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AppDiagnostics.LogWarning("capture.gpu-held-fallback", ex.Message, ex);
+            _gpuFrozenRenderer?.Dispose();
+            _gpuFrozenRenderer = null;
+            _gpuPanelKey = null;
+            UpdateFastRectanglePaintStyle();
+            Invalidate();
             return false;
         }
     }

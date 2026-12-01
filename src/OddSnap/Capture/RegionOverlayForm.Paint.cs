@@ -33,6 +33,7 @@ public sealed partial class RegionOverlayForm
             PaintFastRectangle(e, paintStarted);
             return;
         }
+        if (TryPaintGpuHeldRectangle()) return;
         var g = e.Graphics;
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.None;
@@ -44,7 +45,7 @@ public sealed partial class RegionOverlayForm
         // directly into the clipped paint region.
         var clip = e.ClipRectangle;
         g.CompositingMode = CompositingMode.SourceCopy;
-        if (!_heldRegion.IsEmpty && _undoStack.Count == 0 && _renderSkipIndex < 0 && _frozenSurface is not null)
+        if (!_heldRegion.IsEmpty && _undoStack.Count == 0 && _renderSkipIndex < 0)
         {
             PaintFrozenPixels(g, clip);
         }

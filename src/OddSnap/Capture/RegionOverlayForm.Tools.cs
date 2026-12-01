@@ -42,6 +42,16 @@ public sealed partial class RegionOverlayForm
         return new Bitmap(GetCommittedAnnotationsBitmap());
     }
 
+    internal Bitmap RenderAnnotatedRegion(Rectangle region)
+    {
+        if (_undoStack.Count == 0 && _renderSkipIndex < 0)
+            return ScreenCapture.CropRegion(_screenshot, region);
+        if (ShouldCacheCommittedAnnotationsBitmap())
+            return ScreenCapture.CropRegion(GetCommittedAnnotationsBitmap(), region);
+        using var rendered = CreateCommittedAnnotationsBitmap();
+        return ScreenCapture.CropRegion(rendered, region);
+    }
+
     /// <summary>
     /// Shared annotation rendering: iterates the typed undo stack and draws each annotation.
     /// Used by both on-screen paint and final bitmap rendering.

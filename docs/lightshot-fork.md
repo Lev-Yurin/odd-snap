@@ -28,5 +28,5 @@
 ## 0.8.54
 
 - Unified square button size, 4 px padding, 2 px internal spacing and 6 px selection gap for both panels. Both shrink together on small displays.
-- Hardware-only Direct2D renderer for initial rectangle selection, with one GPU bitmap upload and native GDI fallback on hardware/device failure. Annotation editing remains GDI/GDI+; no GPU speedup is claimed for that stage. Logs identify the active backend. Windows GPU and input latency require real-device verification.
+- Hardware-only Direct2D renderer for initial rectangle selection and moving/resizing an unannotated held rectangle. Both panel textures stay cached on the GPU and are regenerated only for changed size/hover/color/theme. A CPU DIB is allocated only when needed. Native GDI fallback on hardware/device failure. Annotation editing remains GDI/GDI+. Cropping reuses the original or committed bitmap instead of making a duplicate full-desktop bitmap. Logs identify the active backend. Windows GPU and input latency require real-device verification.
 - Portable preview publishes multiple files to retain Playwright's driver and verifies it before artifact upload.
