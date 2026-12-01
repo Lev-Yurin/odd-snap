@@ -1,4 +1,8 @@
 {
+  "Context toolbar size": "Размер контекстной панели",
+  "Scale the annotation and action panels after selecting a region.": "Масштаб панелей рисования и действий после выделения области.",
+  "Search image on Google Lens": "Найти изображение через Google Lens",
+  "Open Google AI Mode and copy image": "Открыть режим ИИ Google и скопировать изображение",
   " — Download the latest version": " — Скачать последнюю версию",
   " — fully local": " — полностью локально",
   " — GitHub repository": " — репозиторий GitHub",

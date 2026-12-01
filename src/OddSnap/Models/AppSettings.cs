@@ -217,6 +217,7 @@ public sealed class AppSettings
     public bool MuteSounds { get; set; }
     public bool DisableAnimations { get; set; }
     public double UiScale { get; set; } = DefaultUiScale;
+    public int ContextToolbarScalePercent { get; set; } = 200;
     public string InterfaceLanguage { get; set; } = "auto";
     public bool ShowCrosshairGuides { get; set; } // off by default
     public bool ShowCursor { get; set; }

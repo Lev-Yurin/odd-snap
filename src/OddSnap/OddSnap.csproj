@@ -12,14 +12,14 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
-    <Version>0.8.50</Version>
+    <Version>0.8.51</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
     <Authors>jasperdevs</Authors>
     <AssemblyName>OddSnap</AssemblyName>
     <Product>OddSnap</Product>
     <Title>OddSnap</Title>
     <Description>Screenshot, annotation, OCR, sticker, and recording tool for Windows</Description>
-    <RepositoryUrl>https://github.com/jasperdevs/odd-snap</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Lev-Yurin/odd-snap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <StartupObject>OddSnap.App</StartupObject>
   </PropertyGroup>

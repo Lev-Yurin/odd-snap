@@ -478,7 +478,8 @@ public partial class App
                 ShowCaptureMagnifier = _settingsService.Settings.ShowCaptureMagnifier,
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
-                UiScale = _settingsService.Settings.UiScale
+                UiScale = _settingsService.Settings.UiScale,
+                ContextToolbarScalePercent = _settingsService.Settings.ContextToolbarScalePercent
             };
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);
             overlay.SetToolbarLayout(

@@ -17,6 +17,9 @@ public sealed partial class RegionOverlayForm
     private int _heldDragEdges;
     private bool _heldDragging;
     private string? _heldHoveredId;
+
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    public int ContextToolbarScalePercent { get; set; } = 200;
     public event Action<Rectangle, bool>? HeldRegionTextRequested;
 
     private static readonly (string Id, string Label, CaptureMode? Mode)[] HeldTools =
@@ -69,8 +72,9 @@ public sealed partial class RegionOverlayForm
         if (_heldRegion.IsEmpty) return buttons;
         var area = HeldMonitorBounds();
         if (area.Width < 1 || area.Height < 1) return buttons;
+        var scale = Math.Clamp(ContextToolbarScalePercent, 100, 250) / 100.0;
         var layout = HeldRegionLayout.Calculate(area, _heldRegion, HeldTools.Length, HeldActions.Length,
-            UiChrome.ScaleInt(72), UiChrome.ScaleInt(120), UiChrome.ScaleInt(56));
+            (int)Math.Round(36 * scale), (int)Math.Round(60 * scale), (int)Math.Round(28 * scale));
         for (int i = 0; i < HeldTools.Length; i++)
         {
             var t = HeldTools[i];
@@ -195,7 +199,7 @@ public sealed partial class RegionOverlayForm
                     var anchor = hovered.Bounds;
                     anchor.Offset(_virtualBounds.Location);
                     var label = hovered.Id is "lens" or "googleai"
-                        ? hovered.Label + " — copy image and open browser"
+                        ? LocalizationService.Translate(hovered.Id == "lens" ? "Search image on Google Lens" : "Open Google AI Mode and copy image")
                         : LocalizationService.Translate(hovered.Label);
                     _toolbarToolTip.ShowNear(this, label, anchor, false);
                 }
@@ -212,8 +216,8 @@ public sealed partial class RegionOverlayForm
             else if (_mode == CaptureMode.Rectangle && _heldRegion.Contains(e.Location)) Cursor = Cursors.SizeAll;
             else Cursor = _mode == CaptureMode.Text ? Cursors.IBeam : Cursors.Cross;
             // Keep the original cursor bookkeeping for drawing tools; skip auto window detection in move mode.
-            if (_mode != CaptureMode.Rectangle) return false;
-            return true;
+            if (edges != 0) return true;
+            return _mode == CaptureMode.Rectangle;
         }
 
         int dx = e.X - _heldPointerStart.X, dy = e.Y - _heldPointerStart.Y;
@@ -285,7 +289,12 @@ public sealed partial class RegionOverlayForm
         }
         if (id == "undo")
         {
-            if (_undoStack.Count > 0) _redoStack.Add(RemoveLastAnnotation());
+            if (_undoStack.Count > 0)
+            {
+                CancelActivePointerInteraction();
+                _redoStack.Add(RemoveLastAnnotation());
+                _selectedAnnotationIndex = -1;
+            }
             Invalidate();
             return;
         }
@@ -309,12 +318,18 @@ public sealed partial class RegionOverlayForm
             }
             else
             {
-                System.Windows.Forms.Clipboard.SetImage(crop);
+                ClipboardService.CopyToClipboard(crop);
                 if (id is "lens" or "googleai")
                 {
-                    // Browser hand-off: no private Google upload endpoint or silent network request.
-                    string url = id == "lens" ? "https://lens.google.com/" : "https://www.google.com/search?udm=50";
-                    Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                    if (id == "lens")
+                    {
+                        if (!GoogleLensBrowserHandoff.TryOpen(crop))
+                            Process.Start(new ProcessStartInfo("https://lens.google.com/") { UseShellExecute = true });
+                    }
+                    else
+                    {
+                        Process.Start(new ProcessStartInfo("https://www.google.com/search?udm=50") { UseShellExecute = true });
+                    }
                 }
             }
             Close();
