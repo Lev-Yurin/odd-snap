@@ -478,7 +478,9 @@ public partial class App
                 ShowCaptureMagnifier = _settingsService.Settings.ShowCaptureMagnifier,
                 AnnotationStrokeShadow = _settingsService.Settings.AnnotationStrokeShadow,
                 CaptureDockSide = _settingsService.Settings.CaptureDockSide,
-                UiScale = _settingsService.Settings.UiScale
+                UiScale = _settingsService.Settings.UiScale,
+                ContextToolbarScalePercent = _settingsService.Settings.CompactContextToolbarScalePercent,
+                UseHeldRegionWorkflow = !useAiRedirect
             };
             overlay.SetEnabledTools(_settingsService.Settings.EnabledTools);
             overlay.SetToolbarLayout(
@@ -516,6 +518,28 @@ public partial class App
                 overlay.Hide();
                 overlay.Close();
                 HandleCaptureResult(fbmp, useAiRedirect);
+            };
+
+            overlay.HeldRegionCompleted += sel =>
+            {
+                try
+                {
+                    Helpers.LastCaptureRegion.Store(_settingsService.Settings,
+                        new Rectangle(sel.X + bounds.X, sel.Y + bounds.Y, sel.Width, sel.Height));
+                    _settingsService.Save();
+                }
+                catch (Exception ex)
+                {
+                    AppDiagnostics.LogWarning("capture.last-region-save", ex.Message, ex);
+                }
+            };
+
+            overlay.HeldRegionTextRequested += (sel, translate) =>
+            {
+                overlay.Hide();
+                var cropped = overlay.RenderAnnotatedRegion(sel);
+                overlay.Close();
+                HandleOcrResult(cropped, forceCopy: !translate, autoTranslate: translate);
             };
 
             overlay.OcrRegionSelected += sel =>

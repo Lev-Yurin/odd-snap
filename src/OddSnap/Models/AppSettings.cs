@@ -155,7 +155,7 @@ public sealed class AppSettings
     public string OcrLanguageTag { get; set; } = "auto";
     public int OcrModelQuality { get; set; } // 0 = Fast (~1 MB), 1 = Standard (~4 MB)
     public string OcrDefaultTranslateFrom { get; set; } = "auto";
-    public string OcrDefaultTranslateTo { get; set; } = "auto";
+    public string OcrDefaultTranslateTo { get; set; } = "ru";
     public bool OcrAutoCopyToClipboard { get; set; }
     public string? GoogleTranslateApiKey { get; set; }
     public bool TranslationRuntimeInstalled { get; set; }
@@ -217,7 +217,8 @@ public sealed class AppSettings
     public bool MuteSounds { get; set; }
     public bool DisableAnimations { get; set; }
     public double UiScale { get; set; } = DefaultUiScale;
-    public string InterfaceLanguage { get; set; } = "auto";
+    public int CompactContextToolbarScalePercent { get; set; } = 100;
+    public string InterfaceLanguage { get; set; } = "ru";
     public bool ShowCrosshairGuides { get; set; } // off by default
     public bool ShowCursor { get; set; }
     public bool ShowOddSnapUiInScreenshots { get; set; } = true;

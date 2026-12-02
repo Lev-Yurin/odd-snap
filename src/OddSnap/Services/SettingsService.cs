@@ -417,6 +417,7 @@ public sealed class SettingsService : IDisposable
 
         settings.ImageSearchSources &= ImageSearchSourceOptions.All;
         settings.UiScale = AppSettings.NormalizeUiScale(settings.UiScale);
+        settings.CompactContextToolbarScalePercent = Math.Clamp(settings.CompactContextToolbarScalePercent, 75, 175);
         settings.InterfaceLanguage = LocalizationService.NormalizeLanguageSetting(settings.InterfaceLanguage);
         NormalizeEnums(settings);
         NormalizeCaptureRuntimeSettings(settings);

@@ -24,10 +24,33 @@ public partial class SettingsWindow
     private const string ToolbarDragFormat = "OddSnap.ToolbarItem";
     private string? _toolbarDragItemId;
     private Point _toolbarDragStart;
+    private bool _loadingContextToolbarScale;
 
     private void LoadToolbarLayoutDesigner()
     {
+        _loadingContextToolbarScale = true;
+        try
+        {
+            ContextToolbarScaleCombo.SelectedIndex = Math.Clamp((int)Math.Round((_settingsService.Settings.CompactContextToolbarScalePercent - 75) / 25.0), 0, 4);
+        }
+        finally { _loadingContextToolbarScale = false; }
         RefreshToolbarLayoutDesigner();
+    }
+
+    private void ContextToolbarScaleCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingContextToolbarScale || _settingsService is null || ContextToolbarScaleCombo.SelectedIndex < 0)
+            return;
+        int previous = _settingsService.Settings.CompactContextToolbarScalePercent;
+        _settingsService.Settings.CompactContextToolbarScalePercent = 75 + 25 * ContextToolbarScaleCombo.SelectedIndex;
+        try { _settingsService.Save(); }
+        catch (Exception ex)
+        {
+            _settingsService.Settings.CompactContextToolbarScalePercent = previous;
+            AppDiagnostics.LogError("settings.context-toolbar-scale", ex);
+            LoadToolbarLayoutDesigner();
+            ToastWindow.ShowError("Toolbar layout failed", ex.Message);
+        }
     }
 
     private void RefreshToolbarLayoutDesigner()

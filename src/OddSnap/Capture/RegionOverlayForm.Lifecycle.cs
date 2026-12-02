@@ -34,11 +34,13 @@ public sealed partial class RegionOverlayForm
         Activate();
         Focus();
         _escapeHook = CaptureEscapeKeyHook.Install(this, Cancel);
-        QueueToolbarReady();
+        if (!FastRectangleActive) QueueToolbarReady();
         Invalidate();
+        if (FastRectangleActive && ShowCaptureMagnifier)
+            QueueFastCaptureMagnifier(PointToClient(System.Windows.Forms.Cursor.Position));
 
         WindowDetector.ClearSnapshot();
-        if (_windowDetectionMode != WindowDetectionMode.Off)
+        if (!FastRectangleActive && _windowDetectionMode != WindowDetectionMode.Off)
         {
             _ = Task.Run(async () =>
             {
@@ -68,7 +70,7 @@ public sealed partial class RegionOverlayForm
         if (IsDisposed || Disposing || !Visible)
             return;
 
-        if (_isSelecting && ToolDef.IsCaptureTool(_mode))
+        if ((UseHeldRegionWorkflow && _mode == CaptureMode.Rectangle) || !_heldRegion.IsEmpty || (_isSelecting && ToolDef.IsCaptureTool(_mode)))
             return;
 
         if (_toolbarForm == null || _toolbarForm.IsDisposed)
@@ -98,6 +100,12 @@ public sealed partial class RegionOverlayForm
 
         try
         {
+            UpdateFastRectanglePaintStyle();
+            if (FastRectangleActive)
+            {
+                // GPU upload occurs on first paint. Allocate the CPU DIB only if needed.
+                return;
+            }
             if (ShowCaptureMagnifier)
                 BuildMagnifier();
             WarmSelectionChromeForFirstMove();
@@ -524,6 +532,7 @@ public sealed partial class RegionOverlayForm
     private void UpdateCrosshairGuides(Point point)
     {
         bool shouldShow = ShowCrosshairGuides
+            && _heldRegion.IsEmpty
             && _mode != CaptureMode.ColorPicker
             && point != Point.Empty
             && !IsPointInOverlayUi(point);
@@ -625,6 +634,10 @@ public sealed partial class RegionOverlayForm
             _magGfx.Dispose();
             _magBitmap.Dispose();
             _committedAnnotationsBitmap?.Dispose();
+            _gpuFrozenRenderer?.Dispose();
+            _gpuFrozenRenderer = null;
+            _frozenSurface?.Dispose();
+            _frozenSurface = null;
             _emojiRenderer.Dispose();
             _hexFont.Dispose();
             _rgbFont.Dispose();

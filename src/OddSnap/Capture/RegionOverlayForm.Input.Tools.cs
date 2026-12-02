@@ -24,6 +24,16 @@ public sealed partial class RegionOverlayForm
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (MoveHeldRegion(e)) return;
+        if (FastRectangleActive)
+        {
+            // WM_PAINT coalesces invalidations. Keep the latest pointer position;
+            // do not enqueue a WinForms timer or rebuild capture chrome on each move.
+            _lastCursorPos = e.Location;
+            if (_isSelecting) ProcessSelectionDragMove(e.Location);
+            QueueFastCaptureMagnifier(e.Location);
+            return;
+        }
         if (_mode == CaptureMode.Freeform && _isSelecting)
         {
             _selectionEnd = e.Location;
@@ -61,7 +71,7 @@ public sealed partial class RegionOverlayForm
         bool needsRepaint = false;
         bool toolbarDirty = false;
 
-        if (UpdateToolbarAnchorForClientPoint(e.Location))
+        if (_heldRegion.IsEmpty && UpdateToolbarAnchorForClientPoint(e.Location))
             toolbarDirty = true;
 
         if (_textSelecting && _isTyping && _textBox != null)
@@ -493,7 +503,7 @@ public sealed partial class RegionOverlayForm
             return;
 
         _autoDetectActive = false;
-        ResetAutoDetectUpdateQueue();
+        if (!FastRectangleActive) ResetAutoDetectUpdateQueue();
 
         var oldSelectionRect = _selectionRect;
         var oldSelectionCursor = _selectionEnd;
@@ -512,8 +522,13 @@ public sealed partial class RegionOverlayForm
         if (_selectionRect.Width > 3 || _selectionRect.Height > 3)
             _hasDragged = true;
         _hasSelection = _selectionRect.Width > 2 && _selectionRect.Height > 2;
-        InvalidateSelectionChrome(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
-        UpdateSelectionCaptureChrome(location);
+        if (FastRectangleActive)
+            InvalidateFastSelection(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
+        else
+        {
+            InvalidateSelectionChrome(oldSelectionRect, oldSelectionCursor, _selectionRect, _selectionEnd);
+            UpdateSelectionCaptureChrome(location);
+        }
     }
 
     private void InvalidateLivePreview(Rectangle oldBounds, Rectangle newBounds, int pad)
@@ -566,6 +581,7 @@ public sealed partial class RegionOverlayForm
     protected override void OnMouseUp(MouseEventArgs e)
     {
         if (e.Button != MouseButtons.Left) return;
+        if (FinishHeldRegionDrag(e)) return;
         if (_isSelecting && IsRegionSelectionDragMode(_mode))
         {
             _pendingSelectionMovePoint = e.Location;
@@ -722,6 +738,7 @@ public sealed partial class RegionOverlayForm
                     else if (isScan) ScanRegionSelected?.Invoke(clickRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(clickRect);
                     else if (isUpscale) UpscaleRegionSelected?.Invoke(clickRect);
+                    else if (_mode == CaptureMode.Rectangle && UseHeldRegionWorkflow) HoldRegion(clickRect);
                     else RegionSelected?.Invoke(clickRect);
                 }
                 else if (_selectionRect.Width > 2 && _selectionRect.Height > 2)
@@ -732,6 +749,7 @@ public sealed partial class RegionOverlayForm
                     else if (isScan) ScanRegionSelected?.Invoke(_selectionRect);
                     else if (isSticker) StickerRegionSelected?.Invoke(_selectionRect);
                     else if (isUpscale) UpscaleRegionSelected?.Invoke(_selectionRect);
+                    else if (_mode == CaptureMode.Rectangle && UseHeldRegionWorkflow) HoldRegion(_selectionRect);
                     else RegionSelected?.Invoke(_selectionRect);
                 }
                 else { _hasSelection = false; Invalidate(); }

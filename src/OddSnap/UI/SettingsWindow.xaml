@@ -771,7 +771,20 @@
             <!-- Toolbar layout -->
             <ScrollViewer x:Name="ToolbarPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="26,58,26,22">
                 <StackPanel>
-                    <TextBlock Text="Pinned" Style="{StaticResource SectionLabel}"/>
+                    <TextBlock Text="Context toolbar size" Style="{StaticResource SectionLabel}"/>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Scale the annotation and action panels after selecting a region." Style="{StaticResource InfoText}" TextWrapping="Wrap"/>
+                            <ComboBox x:Name="ContextToolbarScaleCombo" Margin="0,8,0,0" SelectionChanged="ContextToolbarScaleCombo_SelectionChanged">
+                                <ComboBoxItem Content="75%" Tag="75"/>
+                                <ComboBoxItem Content="100%" Tag="100"/>
+                                <ComboBoxItem Content="125%" Tag="125"/>
+                                <ComboBoxItem Content="150%" Tag="150"/>
+                                <ComboBoxItem Content="175%" Tag="175"/>
+                            </ComboBox>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="Pinned" Style="{StaticResource SectionLabel}" Margin="4,16,0,9"/>
                     <Border Style="{StaticResource Card}" AllowDrop="True" Drop="ToolbarPinnedList_Drop" DragOver="ToolbarList_DragOver">
                         <StackPanel>
                             <StackPanel x:Name="ToolbarPinnedList"/>

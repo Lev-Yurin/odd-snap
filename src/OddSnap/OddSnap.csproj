@@ -12,14 +12,14 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>Assets\oddsnap.ico</ApplicationIcon>
-    <Version>0.8.50</Version>
+    <Version>0.8.55</Version>
     <RuntimeIdentifiers>win-x64;win-x86;win-arm64</RuntimeIdentifiers>
     <Authors>jasperdevs</Authors>
     <AssemblyName>OddSnap</AssemblyName>
     <Product>OddSnap</Product>
     <Title>OddSnap</Title>
     <Description>Screenshot, annotation, OCR, sticker, and recording tool for Windows</Description>
-    <RepositoryUrl>https://github.com/jasperdevs/odd-snap</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Lev-Yurin/odd-snap</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <StartupObject>OddSnap.App</StartupObject>
   </PropertyGroup>
@@ -77,6 +77,7 @@
     <PackageReference Include="AnimatedGif" Version="1.0.5" />
     <PackageReference Include="FluentFTP" Version="52.1.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.10" />
+    <PackageReference Include="Microsoft.Playwright" Version="1.64.1" />
     <PackageReference Include="NAudio" Version="2.2.1" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />

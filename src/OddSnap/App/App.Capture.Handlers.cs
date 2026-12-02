@@ -474,7 +474,7 @@ public partial class App
             LocalizationService.Translate(recoveryMessage) + "\n" + details);
     }
 
-    private void HandleOcrResult(Bitmap result)
+    private void HandleOcrResult(Bitmap result, bool forceCopy = false, bool autoTranslate = false)
     {
         if (!TryPostToAppDispatcherAsync(async () =>
         {
@@ -489,7 +489,7 @@ public partial class App
                     if (_settingsService!.Settings.SaveHistory)
                         EnsureHistoryService().SaveOcrEntry(text);
 
-                    if (_settingsService.Settings.OcrAutoCopyToClipboard)
+                    if (!autoTranslate && (forceCopy || _settingsService.Settings.OcrAutoCopyToClipboard))
                     {
                         var copied = TryCopyCaptureTextToClipboard(text);
                         ToastWindow.Show(copied
@@ -504,6 +504,7 @@ public partial class App
                     else
                     {
                         var window = new OcrResultWindow(text, _settingsService);
+                        if (autoTranslate) window.Loaded += (_, _) => window.StartAutomaticTranslation();
                         window.Show();
                     }
                 }
