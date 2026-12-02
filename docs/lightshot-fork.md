@@ -30,3 +30,8 @@
 - Unified square button size, 4 px padding, 2 px internal spacing and 6 px selection gap for both panels. Both shrink together on small displays.
 - Hardware-only Direct2D renderer for initial rectangle selection and moving/resizing an unannotated held rectangle. Both panel textures stay cached on the GPU and are regenerated only for changed size/hover/color/theme. A CPU DIB is allocated only when needed. Native GDI fallback on hardware/device failure. Annotation editing remains GDI/GDI+. Cropping reuses the original or committed bitmap instead of making a duplicate full-desktop bitmap. Logs identify the active backend. Windows GPU and input latency require real-device verification.
 - Portable preview publishes multiple files to retain Playwright's driver and verifies it before artifact upload.
+
+## 0.8.55 — stale overlay fixes
+
+- Capture magnifier restored before/during initial selection (existing setting, default enabled); sampling capped at roughly 31 updates/sec. GPU uploads a small lens texture, not the desktop. On selection completion the lens and guides are closed, pending timer work is cancelled, and held mode cannot activate either again. Dedicated color picker remains available separately.
+- Direct2D selection uses whole-window invalidation; GDI+ fallback uses a continuous dirty rectangle covering both selections, handles and panel shadows, with full reconciliation on mouse release. Buffered editor no longer mixes native HDC blits with managed clipping. Magnifier clip intersects the existing paint clip. Panel geometry unchanged.

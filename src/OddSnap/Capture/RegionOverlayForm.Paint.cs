@@ -45,11 +45,10 @@ public sealed partial class RegionOverlayForm
         // directly into the clipped paint region.
         var clip = e.ClipRectangle;
         g.CompositingMode = CompositingMode.SourceCopy;
-        if (!_heldRegion.IsEmpty && _undoStack.Count == 0 && _renderSkipIndex < 0)
-        {
-            PaintFrozenPixels(g, clip);
-        }
-        else if (ShouldCacheCommittedAnnotationsBitmap())
+        // The buffered editor uses one drawing API throughout the frame. In particular,
+        // never mix GetHdc/BitBlt with the managed clip of its backbuffer.
+        g.SetClip(clip, CombineMode.Intersect);
+        if (ShouldCacheCommittedAnnotationsBitmap())
         {
             var committed = GetCommittedAnnotationsBitmap();
             g.DrawImage(committed, clip, clip, GraphicsUnit.Pixel);
@@ -158,8 +157,11 @@ public sealed partial class RegionOverlayForm
                 break;
         }
 
-        DrawCrosshairGuides(g);
-        DrawCaptureMagnifier(g);
+        if (_heldRegion.IsEmpty)
+        {
+            DrawCrosshairGuides(g);
+            DrawCaptureMagnifier(g);
+        }
         PaintHeldRegion(g, clip);
 
         if (!_hasSelection)
@@ -290,7 +292,7 @@ public sealed partial class RegionOverlayForm
 
     private void DrawCrosshairGuides(Graphics g)
     {
-        if (!_crosshairVisible || _crosshairPoint == Point.Empty)
+        if (!_heldRegion.IsEmpty || !_crosshairVisible || _crosshairPoint == Point.Empty)
             return;
 
         var point = _crosshairPoint;
@@ -331,7 +333,7 @@ public sealed partial class RegionOverlayForm
 
     private void DrawCaptureMagnifier(Graphics g)
     {
-        if (!_captureMagnifierVisible || _captureMagnifierBounds.IsEmpty)
+        if (!_heldRegion.IsEmpty || !_captureMagnifierVisible || _captureMagnifierBounds.IsEmpty)
             return;
 
         var bounds = _captureMagnifierBounds;
@@ -349,7 +351,7 @@ public sealed partial class RegionOverlayForm
         g.FillPath(background, lensPath);
 
         var state = g.Save();
-        g.SetClip(lensPath);
+        g.SetClip(lensPath, CombineMode.Intersect);
         g.InterpolationMode = InterpolationMode.NearestNeighbor;
         g.PixelOffsetMode = PixelOffsetMode.Half;
         g.DrawImage(_magBitmap, lensRect);

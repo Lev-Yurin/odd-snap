@@ -24,6 +24,8 @@ internal sealed class GpuFrozenSelectionRenderer : IDisposable
     private ID2D1SolidColorBrush? _handleShadow;
     private ID2D1Bitmap? _toolPanel;
     private ID2D1Bitmap? _actionPanel;
+    private ID2D1Bitmap? _magnifier;
+    private int _magnifierRevision = -1;
     private readonly Rectangle _desktopBounds;
     private IDWriteFactory? _write;
     private IDWriteTextFormat? _text;
@@ -69,9 +71,22 @@ internal sealed class GpuFrozenSelectionRenderer : IDisposable
         }
     }
 
-    internal void Paint(Rectangle selection, Rectangle label, bool selecting)
+    internal void Paint(Rectangle selection, Rectangle label, bool selecting, Bitmap? magnifier, Rectangle lensBounds, int magnifierRevision)
     {
         var target = _target!;
+        if (magnifier is not null && (_magnifier is null || _magnifierRevision != magnifierRevision))
+        {
+            var pixels = magnifier.LockBits(new Rectangle(0, 0, magnifier.Width, magnifier.Height), ImageLockMode.ReadOnly, GdiPixelFormat.Format32bppArgb);
+            try
+            {
+                var format = new D2DPixelFormat(Format.B8G8R8A8_UNorm, D2DAlphaMode.Ignore);
+                var updated = target.CreateBitmap(new SizeI(magnifier.Width, magnifier.Height), pixels.Scan0, (uint)pixels.Stride, new BitmapProperties(format));
+                _magnifier?.Dispose();
+                _magnifier = updated;
+                _magnifierRevision = magnifierRevision;
+            }
+            finally { magnifier.UnlockBits(pixels); }
+        }
         target.BeginDraw();
         target.DrawBitmap(_desktop!, 1f, BitmapInterpolationMode.NearestNeighbor);
         if (selecting && selection.Width > 2 && selection.Height > 2)
@@ -86,6 +101,14 @@ internal sealed class GpuFrozenSelectionRenderer : IDisposable
                 target.FillRectangle(bounds, _black!);
                 target.DrawText($"{selection.Width} × {selection.Height}", _text!, bounds, _white!);
             }
+        }
+        if (magnifier is not null && _magnifier is not null && !lensBounds.IsEmpty)
+        {
+            var border = new Rect(lensBounds.X - 1, lensBounds.Y - 1, lensBounds.Width + 2, lensBounds.Height + 2);
+            target.FillRectangle(border, _black!);
+            target.DrawBitmap(_magnifier, new Rect(lensBounds.X, lensBounds.Y, lensBounds.Width, lensBounds.Height),
+                1f, BitmapInterpolationMode.NearestNeighbor, new Rect(0, 0, magnifier.Width, magnifier.Height));
+            target.DrawRectangle(border, _white!, 1f);
         }
         target.EndDraw().CheckError();
     }
@@ -149,6 +172,7 @@ internal sealed class GpuFrozenSelectionRenderer : IDisposable
 
     public void Dispose()
     {
+        _magnifier?.Dispose(); _magnifier = null;
         _toolPanel?.Dispose(); _toolPanel = null;
         _actionPanel?.Dispose(); _actionPanel = null;
         _handleShadow?.Dispose(); _handleShadow = null;

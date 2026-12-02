@@ -43,7 +43,7 @@ public sealed partial class RegionOverlayForm
             didWork = true;
         }
 
-        if (_capturePickerUpdateQueued && _capturePickerStopwatch.ElapsedMilliseconds >= UiChrome.FrameIntervalMs)
+        if (_capturePickerUpdateQueued && _capturePickerStopwatch.ElapsedMilliseconds >= (FastRectangleActive ? 32 : UiChrome.FrameIntervalMs))
         {
             _capturePickerUpdateQueued = false;
             RenderCaptureMagnifierFrame(_pendingCapturePickerPoint);
@@ -122,6 +122,25 @@ public sealed partial class RegionOverlayForm
         }
     }
 
+    // The rectangle path keeps the magnifier responsive without sampling at mouse polling rate.
+    private void QueueFastCaptureMagnifier(Point point)
+    {
+        if (!ShouldShowCaptureMagnifierAt(point))
+        {
+            if (_captureMagnifierVisible || _capturePickerUpdateQueued) CloseCaptureMagnifier();
+            return;
+        }
+        _pendingCapturePickerPoint = point;
+        _capturePickerUpdateQueued = true;
+        if (!_captureMagnifierVisible || _capturePickerStopwatch.ElapsedMilliseconds >= 32)
+        {
+            _capturePickerUpdateQueued = false;
+            RenderCaptureMagnifierFrame(point);
+        }
+        else if (!_pickerTimer.Enabled)
+            _pickerTimer.Start();
+    }
+
     internal void UpdateCaptureMagnifier(Point overlayPoint)
     {
         if (!ShouldShowCaptureMagnifierAt(overlayPoint))
@@ -177,6 +196,7 @@ public sealed partial class RegionOverlayForm
         InvalidateCaptureMagnifier(_captureMagnifierBounds);
         _lastRenderedCapturePickerPoint = overlayPoint;
         _lastRenderedCapturePickerArgb = _lastPickedArgb;
+        unchecked { _fastMagnifierRevision++; }
         _capturePickerStopwatch.Restart();
         if (!_pickerTimer.Enabled)
             _pickerTimer.Start();
@@ -216,7 +236,10 @@ public sealed partial class RegionOverlayForm
         if (bounds.IsEmpty)
             return;
 
-        Invalidate(InflateForRepaint(bounds, 10));
+        if (FastRectangleActive && _gpuFrozenRenderer is not null)
+            Invalidate();
+        else
+            Invalidate(InflateForRepaint(bounds, 16));
     }
 
     private void ResetCaptureMagnifierDragPlacement()
@@ -262,6 +285,8 @@ public sealed partial class RegionOverlayForm
 
         if (selectionBounds.IsEmpty)
             return Rectangle.Empty;
+        if (FastRectangleActive)
+            return Rectangle.Union(selectionBounds, FastSelectionGeometry.ReadoutBounds(selectionBounds, _selectionEnd, ClientRectangle));
 
         var readoutCursor = GetReadoutCursorPoint();
         var readoutBounds = SelectionSizeReadout.GetBounds(

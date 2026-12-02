@@ -13,6 +13,7 @@ public sealed partial class RegionOverlayForm
     private GpuFrozenSelectionRenderer? _gpuFrozenRenderer;
     private bool _gpuFrozenAttempted;
     private bool _fastUsedGpu;
+    private int _fastMagnifierRevision;
     private (Size Tools, Size Actions, string? Hover, int Color, int Theme) ? _gpuPanelKey;
     private bool _frozenSurfaceAttempted;
     private bool _fastRectanglePaintStyle;
@@ -75,7 +76,11 @@ public sealed partial class RegionOverlayForm
         try
         {
             _gpuFrozenRenderer.Paint(_selectionRect,
-                FastSelectionGeometry.ReadoutBounds(_selectionRect, _selectionEnd, ClientRectangle), _isSelecting && _hasSelection);
+                FastSelectionGeometry.ReadoutBounds(_selectionRect, _selectionEnd, ClientRectangle), _isSelecting && _hasSelection,
+                _captureMagnifierVisible ? _magBitmap : null,
+                _captureMagnifierVisible ? new Rectangle(_captureMagnifierBounds.X + PickerMagnifierForm.Pad,
+                    _captureMagnifierBounds.Y + PickerMagnifierForm.Pad, PickerMagnifierForm.LensSize, PickerMagnifierForm.LensSize) : Rectangle.Empty,
+                _fastMagnifierRevision);
             _fastUsedGpu = true;
             return true;
         }
@@ -84,6 +89,8 @@ public sealed partial class RegionOverlayForm
             AppDiagnostics.LogWarning("capture.gpu-selection-fallback", ex.Message, ex);
             _gpuFrozenRenderer.Dispose();
             _gpuFrozenRenderer = null;
+            _fastUsedGpu = false;
+            Invalidate();
             return false;
         }
     }
@@ -149,6 +156,7 @@ public sealed partial class RegionOverlayForm
             }
 
         }
+        DrawCaptureMagnifier(g);
         RecordFastRectangleFrame(started, e.ClipRectangle);
     }
 
@@ -171,6 +179,12 @@ public sealed partial class RegionOverlayForm
 
     private void InvalidateFastSelection(Rectangle before, Point oldCursor, Rectangle after, Point newCursor)
     {
+        if (_gpuFrozenRenderer is not null)
+        {
+            // Direct2D owns the entire window frame, not individual GDI paint strips.
+            Invalidate();
+            return;
+        }
         foreach (var strip in FastSelectionGeometry.BorderStrips(before)) Invalidate(strip);
         foreach (var strip in FastSelectionGeometry.BorderStrips(after)) Invalidate(strip);
         var oldLabel = FastSelectionGeometry.ReadoutBounds(before, oldCursor, ClientRectangle);

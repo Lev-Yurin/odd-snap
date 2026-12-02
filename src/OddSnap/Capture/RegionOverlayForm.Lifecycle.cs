@@ -36,6 +36,8 @@ public sealed partial class RegionOverlayForm
         _escapeHook = CaptureEscapeKeyHook.Install(this, Cancel);
         if (!FastRectangleActive) QueueToolbarReady();
         Invalidate();
+        if (FastRectangleActive && ShowCaptureMagnifier)
+            QueueFastCaptureMagnifier(PointToClient(System.Windows.Forms.Cursor.Position));
 
         WindowDetector.ClearSnapshot();
         if (!FastRectangleActive && _windowDetectionMode != WindowDetectionMode.Off)
@@ -530,6 +532,7 @@ public sealed partial class RegionOverlayForm
     private void UpdateCrosshairGuides(Point point)
     {
         bool shouldShow = ShowCrosshairGuides
+            && _heldRegion.IsEmpty
             && _mode != CaptureMode.ColorPicker
             && point != Point.Empty
             && !IsPointInOverlayUi(point);

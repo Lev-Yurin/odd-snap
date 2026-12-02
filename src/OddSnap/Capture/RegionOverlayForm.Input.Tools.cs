@@ -29,7 +29,9 @@ public sealed partial class RegionOverlayForm
         {
             // WM_PAINT coalesces invalidations. Keep the latest pointer position;
             // do not enqueue a WinForms timer or rebuild capture chrome on each move.
+            _lastCursorPos = e.Location;
             if (_isSelecting) ProcessSelectionDragMove(e.Location);
+            QueueFastCaptureMagnifier(e.Location);
             return;
         }
         if (_mode == CaptureMode.Freeform && _isSelecting)

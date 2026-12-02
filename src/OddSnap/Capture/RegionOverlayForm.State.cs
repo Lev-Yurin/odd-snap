@@ -213,6 +213,8 @@ public sealed partial class RegionOverlayForm
 
     private bool ShouldShowCaptureMagnifierAt(Point p)
         => ShowCaptureMagnifier
+           && _heldRegion.IsEmpty
+           && ClientRectangle.Contains(p)
            && ToolDef.IsCaptureTool(_mode)
            && !IsPointInOverlayUi(p);
 

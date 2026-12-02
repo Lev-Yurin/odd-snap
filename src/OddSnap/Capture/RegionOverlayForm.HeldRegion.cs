@@ -52,6 +52,11 @@ public sealed partial class RegionOverlayForm
 
     private void HoldRegion(Rectangle region)
     {
+        // Cancel pending magnifier/guide work before changing the rendering backend.
+        CloseCaptureMagnifier();
+        CloseMagWindow();
+        ClearCrosshairGuides();
+        _pickerTimer.Stop();
         _heldRegion = Rectangle.Intersect(ClientRectangle, region);
         UpdateFastRectanglePaintStyle();
         LogFastRectanglePerformance();
@@ -255,6 +260,8 @@ public sealed partial class RegionOverlayForm
     private bool MoveHeldRegion(MouseEventArgs e)
     {
         if (_heldRegion.IsEmpty) return false;
+        if (_captureMagnifierVisible || _capturePickerUpdateQueued) CloseCaptureMagnifier();
+        if (_crosshairVisible) ClearCrosshairGuides();
         if (!_heldDragging)
         {
             if (e.Button != MouseButtons.None || _isTyping) return false;
@@ -263,9 +270,12 @@ public sealed partial class RegionOverlayForm
             var hovered = buttons.FindLast(b => b.Bounds.Contains(e.Location));
             if (_heldHoveredId != hovered.Id)
             {
-                foreach (var button in buttons)
-                    if (button.Id == _heldHoveredId || button.Id == hovered.Id)
-                        Invalidate(Rectangle.Inflate(button.Bounds, 12, 12));
+                if (GpuHeldRectangleActive)
+                    Invalidate();
+                else
+                    foreach (var button in buttons)
+                        if (button.Id == _heldHoveredId || button.Id == hovered.Id)
+                            Invalidate(Rectangle.Inflate(button.Bounds, 20, 20));
                 _heldHoveredId = hovered.Id;
                 HideToolbarTooltip();
                 if (hovered.Id is not null)
@@ -319,16 +329,21 @@ public sealed partial class RegionOverlayForm
             Invalidate();
             return true;
         }
-        var previous = _heldRegion;
-        var previousButtons = HeldRegionButtons();
+        // A single continuous dirty rectangle covers both frames, handles and panel shadows.
+        // Disjoint strips could leave pixels behind on the buffered fallback renderer.
+        var dirty = HeldVisualBounds();
         _heldRegion = r;
-        foreach (var strip in FastSelectionGeometry.Difference(previous, r)) Invalidate(Rectangle.Inflate(strip, 2, 2));
-        foreach (var strip in FastSelectionGeometry.Difference(r, previous)) Invalidate(Rectangle.Inflate(strip, 2, 2));
-        foreach (var strip in FastSelectionGeometry.BorderStrips(previous, 12)) Invalidate(strip);
-        foreach (var strip in FastSelectionGeometry.BorderStrips(r, 12)) Invalidate(strip);
-        foreach (var button in previousButtons) Invalidate(Rectangle.Inflate(button.Bounds, 16, 16));
-        foreach (var button in HeldRegionButtons()) Invalidate(Rectangle.Inflate(button.Bounds, 16, 16));
+        dirty = Rectangle.Union(dirty, HeldVisualBounds());
+        Invalidate(Rectangle.Intersect(ClientRectangle, dirty));
         return true;
+    }
+
+    private Rectangle HeldVisualBounds()
+    {
+        var bounds = Rectangle.Inflate(_heldRegion, 16, 16);
+        foreach (var button in HeldRegionButtons())
+            bounds = Rectangle.Union(bounds, Rectangle.Inflate(button.Bounds, 20, 20));
+        return bounds;
     }
 
     private bool FinishHeldRegionDrag(MouseEventArgs e)
@@ -337,6 +352,8 @@ public sealed partial class RegionOverlayForm
         MoveHeldRegion(e);
         _heldDragging = false;
         Capture = false;
+        // Final reconciliation also clears any transient drawing outside declared bounds.
+        Invalidate();
         return true;
     }
 
